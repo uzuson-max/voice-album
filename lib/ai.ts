@@ -2,7 +2,7 @@ import { josa } from "./korean";
 // OpenAI 호출 (gpt-4o-mini, whisper-1). SDK 없이 fetch만 쓴다.
 const KEY = () => process.env.OPENAI_API_KEY!;
 
-async function chatJSON(system: string, user: string, temperature = 0.7, model = "gpt-4o-mini"): Promise<any> {
+export async function chatJSON(system: string, user: string, temperature = 0.7, model = "gpt-4o-mini"): Promise<any> {
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${KEY()}`, "Content-Type": "application/json" },
@@ -166,7 +166,7 @@ facts 규칙: 대답에 숫자로 말한 것만 0~3개 (자녀가 "이건 몰랐
 - 대답 중 장면이 가장 선명하고 마음이 담긴 부분을 고른다. 곁가지·설명·반복은 뺀다.
 - 문단 1~3개, 문단 사이 빈 줄.`;
 
-const normText = (s: string) => String(s || "").replace(/[\s.,!?~…'"“”‘’·-]/g, "");
+export const normText = (s: string) => String(s || "").replace(/[\s.,!?~…'"“”‘’·-]/g, "");
 
 // 받아쓰기를 그대로 보여줄 때 쓰는 최소 정리 (공백·같은 군말 반복만)
 export function tidyTranscript(t: string) {

@@ -1,3 +1,4 @@
+import { sendDueColumns } from "./column";
 import crypto from "crypto";
 import { admin } from "./supabaseAdmin";
 import { sendText } from "./sms";
@@ -142,6 +143,9 @@ export async function runDispatch(now = new Date()) {
 
   // 0-b) 하루 한 번(오전 10시): 보관이 끝나기 30일 전 가족에게 원본 내려받기 안내
   if (hour === 10) log.push(...(await notifyKeepEnding(now, PRICE.keepYears).catch(() => [])));
+
+  // 0-c) 어제 녹음한 이야기의 칼럼을 자녀·부모님께 (검수된 것만)
+  log.push(...(await sendDueColumns(now).catch(() => [])));
 
   // 0-a) 받아쓰기·기사가 빠진 것 되살리기
   log.push(...(await healPending().catch(() => [])));

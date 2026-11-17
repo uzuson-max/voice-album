@@ -2,7 +2,7 @@ import { admin, BUCKET } from "./supabaseAdmin";
 import { digestAnswer, transcribe, writeArticle } from "./ai";
 import { isOpen } from "./time";
 import { checkText } from "./check";
-import { notifyArrival } from "./notify";
+import { makeColumn } from "./column";
 
 // 대답이 들어온 뒤 뒤에서: 받아쓰기 → (첫 대답이면) 제목·요약
 export async function processAnswer(answerId: string) {
@@ -122,8 +122,8 @@ export async function finishPrompt(promptId: string) {
         article_facts: art.facts.map((x) => ({ ...x, text: checkText(x.text, who).text })),
       })
       .eq("id", promptId);
-    // 자녀에게는 좋은 소식만: 기사가 처음 완성됐을 때 "이야기 도착" 문자 (번호를 적어둔 경우만)
-    if (!p.article) await notifyArrival(promptId).catch(() => {});
+    // 바로 알리지 않는다: 칼럼(시집형)을 엮어두고, 다음 날 검수 후 자녀·부모님께 함께 간다 (lib/column.ts)
+    if (!p.article) await makeColumn(promptId).catch(() => {});
 
     // 12주 과정 질문은 순서가 정해져 있어서 AI 이어지는 질문을 끼워 넣지 않는다
     // 처음 엮을 때만 (잡지 칸을 채우려고 다시 엮을 땐 질문이 또 생기지 않게)
@@ -183,6 +183,19 @@ export async function healPending(limit = 4) {
     await db.from("vf_prompts").update({ finished_at: null }).eq("id", p.id);
     await finishPrompt(p.id).catch(() => {});
     log.push({ healedArticle: p.id });
+  }
+  // 최근 3일 안에 끝났는데 칼럼이 없는 이야기 → 칼럼 엮기 (예전 이야기는 건드리지 않는다)
+  const threeDays = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
+  const { data: noCol } = await db
+    .from("vf_prompts")
+    .select("id")
+    .not("article", "is", null)
+    .is("column_pages", null)
+    .gt("finished_at", threeDays)
+    .limit(limit);
+  for (const p of noCol || []) {
+    await makeColumn(p.id).catch(() => {});
+    log.push({ healedColumn: p.id });
   }
   return log;
 }
