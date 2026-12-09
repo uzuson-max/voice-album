@@ -59,7 +59,7 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
         <Chapter n="02" t="차가 우러나는 동안">{K}이 고른 차가 우러나는 동안,<br />서로의 얼굴을 이렇게 오래 바라봤어요.</Chapter>
         <Item f={get("drawing")} label="서로 그려준 얼굴" />
 
-        <Chapter n="03" t="차 한 잔의 이야기">따뜻한 차를 사이에 두고,<br />{P}의 젊은 날을 처음으로 물어봤어요.</Chapter>
+        <Chapter n="03" t="차 한 잔의 이야기">이번엔 {P}가 주인공이었어요.<br />{P}의 젊은 날과, 혼자 꾸던 꿈을 물어봤어요.</Chapter>
         <Item f={get("talk")} label="차 마시며 나눈 이야기" />
 
         {get("lp") && <>
@@ -67,10 +67,11 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
           <Item f={get("lp")} label="그 시절 노래와 이야기" />
         </>}
 
-        {clips.length > 0 && <Chapter n="05" t="서로에게 물은 것들">카메라를 서로에게 건네며,<br />평소엔 묻지 못한 걸 물었어요.</Chapter>}
+        {clips.length > 0 && <Chapter n="05" t="이제 서로에게">카메라를 서로에게 건네며,<br />한 번도 말 못 했던 것을 물었어요.</Chapter>}
         {clips.map((f, i) => <Item key={f.name} f={f} label={`인터뷰 ${i + 1}`} />)}
 
-        <Chapter n="06" t="처음 쓴 한 줄 아래에">처음 덮어두었던 한 줄 아래,<br />오늘 새로 알게 된 {P}를 덧붙였어요.</Chapter>
+        <Chapter n="06" t="마주 보고 읽은 편지">처음 덮어두었던 한 줄을 다시 열고,<br />오늘 알게 된 {P}를 덧붙여<br />서로의 눈을 보며 읽어주었어요.</Chapter>
+        <Item f={get("letter-read")} label="서로에게 읽어준 편지" />
         <Item f={get("letter")} label="두 사람의 기록지" />
 
         <div style={{ textAlign: "center", margin: "44px 0 10px" }}>

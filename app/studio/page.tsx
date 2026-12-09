@@ -3,7 +3,8 @@
 // 예약 문자 링크(/studio?c=입장코드)로 열고, 이 화면이 진행자 목소리·장소 이동·시간·녹음·녹화를 모두 맡는다
 import { useEffect, useRef, useState } from "react";
 import { browserClient } from "@/lib/supabaseBrowser";
-import { SCENES, STUDIO, fill, pace, scaled, shouldCut, type Setup, type Scene } from "@/lib/studio";
+import { SCENES, STUDIO, PROMISES, fill, pace, scaled, shouldCut, type Setup, type Scene } from "@/lib/studio";
+import { startAmbient, duckAmbient, resumeAmbient, quietAmbient, stopAmbient, toggleMute } from "@/lib/ambient";
 
 const KEY = "studio-run";
 type Run = { sid: string; code: string; setup: Setup; idx: number; t0: number; log: Record<string, number>; lateSaid?: boolean };
@@ -36,19 +37,40 @@ function unlockSound() {
 }
 function ttsUrl(text: string) {
   if (!ttsCache.has(text)) {
-    ttsCache.set(text, fetch("/api/s/demo/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) })
+    ttsCache.set(text, fetch("/api/studio/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) })
       .then((r) => r.json()).then((j) => j.url || null).catch(() => null));
   }
   return ttsCache.get(text)!;
 }
-async function say(text?: string) {
-  if (!text || muted) return;
-  const url = await ttsUrl(text);
-  if (!url || !voiceEl || muted) return;
-  voiceEl.src = url;
-  voiceEl.play().catch(() => {});
+// 진행자: 문장마다 하나씩, 사이에 잠깐 쉬면서 읽는다. 말하는 동안 배경음은 낮춘다
+let sayId = 0;
+let musicOn = true;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+function playOnce(url: string) {
+  return new Promise<void>((res) => {
+    if (!voiceEl) return res();
+    const done = () => { voiceEl!.removeEventListener("ended", done); voiceEl!.removeEventListener("pause", done); res(); };
+    voiceEl.addEventListener("ended", done); voiceEl.addEventListener("pause", done);
+    voiceEl.src = url;
+    voiceEl.play().catch(() => done());
+  });
 }
-function hush() { try { voiceEl?.pause(); } catch {} }
+async function say(lines?: string[] | string, gap = 900) {
+  const list = (Array.isArray(lines) ? lines : lines ? [lines] : []).filter(Boolean);
+  if (!list.length || muted) return;
+  const id = ++sayId;
+  list.forEach((t) => ttsUrl(t));
+  duckAmbient(1);
+  for (let i = 0; i < list.length; i++) {
+    const url = await ttsUrl(list[i]);
+    if (id !== sayId || muted) return;
+    if (url) await playOnce(url);
+    if (id !== sayId) return;
+    if (i < list.length - 1) await wait(gap);
+  }
+  if (id === sayId && musicOn) resumeAmbient(2);
+}
+function hush() { sayId++; try { voiceEl?.pause(); } catch {} }
 
 function alarm() {
   try { navigator.vibrate?.([300, 150, 300]); } catch {}
@@ -95,6 +117,7 @@ function useRec() {
 
   async function start(video: boolean, facing: "user" | "environment", limit: number, onDone: (b: Blob | null, auto: boolean) => void) {
     hush();
+    if (musicOn) duckAmbient(1);
     const st = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true },
       ...(video ? { video: { facingMode: facing, width: { ideal: 720 }, height: { ideal: 960 } } } : {}),
@@ -188,7 +211,7 @@ function Welcome({ onStart }: { onStart: (r: Run) => void }) {
     setBusy(true); setErr("");
     const setup: Setup = { parent, kid, ...(birth ? { birth: Number(birth) } : {}) };
     const r: Run = { sid: crypto.randomUUID(), code: code.trim(), setup, idx: 0, t0: Date.now(), log: {} };
-    ttsUrl(fill(SCENES[0].say || "", setup)); // 첫 인사 목소리를 미리 받아둔다
+    (SCENES[0].say || []).forEach((t) => ttsUrl(fill(t, setup))); // 첫 인사 목소리를 미리 받아둔다
     try { await put(r, "meta", json({ ...setup, at: new Date().toISOString() })); onStart(r); }
     catch (e: any) { setErr(e.message); setBusy(false); }
   }
@@ -224,21 +247,26 @@ function Welcome({ onStart }: { onStart: (r: Run) => void }) {
   );
 }
 
-// 입장: 어두운 화면 + 시작음 + 진행자 인사 + 오늘의 약속
+// 입장: 어두운 화면 + 시작음 + 진행자 인사 + 오늘의 약속 (약속은 한 줄씩 천천히)
 function Intro({ run, onNext }: { run: Run; onNext: () => void }) {
   const sc = SCENES[0];
-  useEffect(() => { alarmSoft(); const t = setTimeout(() => say(fill(sc.say || "", run.setup)), 900); ttsUrl(fill(SCENES[1].say || "", run.setup)); return () => clearTimeout(t); }, []);
+  useEffect(() => {
+    alarmSoft();
+    const t = setTimeout(() => say([...(sc.say || []).map((x) => fill(x, run.setup)), ...PROMISES], 1300), 1200);
+    (SCENES[1].say || []).forEach((x) => ttsUrl(fill(x, run.setup)));
+    return () => clearTimeout(t);
+  }, []);
   return (
     <div style={{ minHeight: "100vh", background: "var(--charcoal)", color: "#FBF5EE", padding: "60px 28px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
       <div style={{ ...S.eyebrow, color: "var(--ochre-hi)", ...S.fade(0) }}>VOL.0 · {run.setup.kid}과 {run.setup.parent}의 날</div>
       <h1 style={{ ...S.h1, color: "#FBF5EE", fontSize: 34, ...S.fade(1) }}>어서 오세요</h1>
       <div style={{ margin: "22px 0 44px" }}>
-        <div style={{ fontSize: 14, opacity: 0.7, marginBottom: 14, ...S.fade(2) }}>오늘의 약속</div>
+        <div style={{ fontSize: 14, opacity: 0.7, marginBottom: 14, ...S.fade(3) }}>오늘의 약속</div>
         {sc.lines.map((l, i) => (
-          <div key={l} style={{ fontFamily: "var(--serif)", fontSize: 22, fontWeight: 600, lineHeight: 1.5, padding: "12px 0", borderTop: "1px solid rgba(255,255,255,.15)", ...S.fade(3 + i * 1.6) }}>{l}</div>
+          <div key={l} style={{ fontFamily: "var(--serif)", fontSize: 22, fontWeight: 600, lineHeight: 1.5, padding: "12px 0", borderTop: "1px solid rgba(255,255,255,.15)", ...S.fade(6 + i * 2.6) }}>{l}</div>
         ))}
       </div>
-      <button style={{ ...S.btn, ...S.fade(8) }} onClick={onNext}>약속할게요</button>
+      <button style={{ ...S.btn, ...S.fade(14) }} onClick={() => { hush(); startAmbient(); onNext(); }}>약속할게요</button>
     </div>
   );
 }
@@ -276,7 +304,8 @@ function TopBar({ run }: { run: Run }) {
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span>남은 시간 약 {left}분</span>
-          <button onClick={() => { muted = !muted; setM(muted); if (muted) hush(); }} style={{ ...S.mini, padding: "3px 8px", fontSize: 12 }}>{m ? "소리 켜기" : "소리 끄기"}</button>
+          <button onClick={() => { muted = toggleMute(); setM(muted); if (muted) hush(); }} style={{ ...S.mini, padding: "3px 8px", fontSize: 12 }}>{m ? "소리 켜기" : "소리 끄기"}</button>
+          <button onClick={() => { if (confirm("처음부터 다시 시작할까요? (지금까지 남긴 기록은 그대로 저장돼 있어요)")) { hush(); stopAmbient(0); try { localStorage.removeItem(KEY); } catch {} location.reload(); } }} style={{ ...S.mini, padding: "3px 8px", fontSize: 12 }}>처음부터</button>
         </span>
       </div>
       <div style={{ display: "flex", gap: 6 }}>
@@ -304,17 +333,17 @@ function SceneView({ scene, run, onNext }: { scene: Scene; run: Run; onNext: (p?
   const f = (t: string) => fill(t, run.setup);
   // 장면에 들어온 순간의 진행 속도로 이번 장면 시간을 정한다
   const [{ factor, budget }] = useState(() => pace(run.idx, (Date.now() - run.t0) / 1000));
-  const late = factor < 0.85 && ["timer", "audio", "video"].includes(scene.kind);
-  const lateLine = late && !run.lateSaid ? "이야기가 길어졌네요. 다음은 조금 짧게 가볼게요. " : "";
+  const late = factor < 0.85 && ["timer", "audio", "video"].includes(scene.kind) && !run.lateSaid;
   const hasDo = ["timer", "audio", "video"].includes(scene.kind);
   const [phase, setPhase] = useState<"guide" | "do">("guide");
 
   useEffect(() => {
-    say(lateLine + f(scene.say || ""));
-    const nx = SCENES[run.idx + 1];
-    if (nx?.say) ttsUrl(f(nx.say)); // 다음 장면 목소리를 미리 받아둔다
+    musicOn = scene.music !== "off";
+    if (!musicOn) quietAmbient(2); else resumeAmbient(3);
+    say([...(late ? ["조금 짧게, 가볼게요."] : []), ...(scene.say || []).map(f)]);
+    (SCENES[run.idx + 1]?.say || []).forEach((t) => ttsUrl(f(t))); // 다음 장면 목소리를 미리 받아둔다
   }, []);
-  const done = () => onNext(lateLine ? { lateSaid: true } : {});
+  const done = () => onNext(late ? { lateSaid: true } : {});
 
   if (hasDo && phase === "do") {
     if (scene.kind === "timer") return <TimerDo scene={scene} run={run} sec={scaled(scene.plan, factor)} onNext={done} />;
@@ -325,14 +354,13 @@ function SceneView({ scene, run, onNext }: { scene: Scene; run: Run; onNext: (p?
     <>
       {scene.photo && <Place src={scene.photo} room={scene.room} />}
       <div style={S.fade(0)}>
-        <div style={S.chip}>{scene.room}</div>
+        <div style={S.chip}>{scene.room}{scene.sheet ? ` · ${scene.sheet}` : ""}</div>
         <h2 style={S.h2}>{f(scene.title)}</h2>
       </div>
       <div style={{ marginBottom: 22 }}>
         {scene.lines.map(f).filter(Boolean).map((l, i) => <p key={i} style={{ ...S.line, ...S.fade(i + 1) }}>{l}</p>)}
       </div>
-      {scene.kind === "guide" && <button style={{ ...S.btn, ...S.fade(3) }} onClick={done}>자리에 앉았어요</button>}
-      {hasDo && <button style={{ ...S.btn, ...S.fade(3) }} onClick={() => { hush(); setPhase("do"); }}>{scene.kind === "timer" ? "시작할게요" : "자리 잡았어요"}</button>}
+      {hasDo && <button style={{ ...S.btn, ...S.fade(3) }} onClick={() => { hush(); setPhase("do"); }}>{scene.kind === "timer" ? "시작할게요" : scene.kind === "video" ? "자리 잡았어요" : "녹음 준비할게요"}</button>}
       {scene.kind === "photo" && <Photo run={run} file={scene.file!} onNext={done} />}
       {scene.kind === "cover" && <Cover run={run} onNext={done} />}
       {scene.kind === "review" && <Review run={run} onNext={done} />}
@@ -351,6 +379,7 @@ function Place({ src, room }: { src: string; room: string }) {
   );
 }
 
+// 활동 중: 화면은 물러나고(어둡게) 한 줄만 남는다. 시간이 되면 부드럽게 다시 부른다
 function TimerDo({ scene, run, sec, onNext }: { scene: Scene; run: Run; sec: number; onNext: () => void }) {
   const [total, setTotal] = useState(sec);
   const [t0] = useState(Date.now());
@@ -361,8 +390,8 @@ function TimerDo({ scene, run, sec, onNext }: { scene: Scene; run: Run; sec: num
       const l = total - Math.floor((Date.now() - t0) / 1000);
       setLeft(l);
       if (l <= 0 && !rang.current) {
-        rang.current = true; alarm();
-        setTimeout(() => say("시간이 됐어요. 이야기가 이어진다면 조금 더 나눠도 괜찮아요. 준비되면 다음으로 넘어가요."), 1200);
+        rang.current = true; alarmSoft();
+        setTimeout(() => say((scene.afterSay || ["시간이 됐어요.", "이야기가 이어진다면, 조금 더 나눠도 괜찮아요."]).map((x) => fill(x, run.setup))), 1500);
       }
     }, 500);
     return () => clearInterval(t);
@@ -370,16 +399,15 @@ function TimerDo({ scene, run, sec, onNext }: { scene: Scene; run: Run; sec: num
   const over = left <= 0;
   const text = fill(over && scene.after ? scene.after : scene.doing || scene.title, run.setup);
   return (
-    <div style={{ minHeight: "70vh", display: "flex", flexDirection: "column" }}>
-      <div style={S.chip}>{scene.room}</div>
+    <div style={{ position: "fixed", inset: 0, zIndex: 20, background: over ? "var(--ground)" : "var(--charcoal)", color: over ? "var(--ink)" : "#FBF5EE", transition: "background 1.5s, color 1.5s", display: "flex", flexDirection: "column", padding: "40px 28px 28px" }}>
+      <div style={{ fontSize: 13, opacity: 0.6 }}>{scene.room}{scene.sheet ? ` · ${scene.sheet}` : ""}</div>
       <div key={String(over)} style={{ ...S.big, ...S.fade(0), flex: 1, display: "flex", alignItems: "center" }}>{text}</div>
-      <div style={{ ...S.card, textAlign: "center" }}>
-        <div style={{ ...S.clock, color: over ? "var(--primary)" : "var(--ink)" }}>{over ? "시간이 됐어요" : mmss(left)}</div>
-        <Bar v={1 - Math.max(0, left) / total} />
-        <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
-          <button style={{ ...S.ghost, flex: 1, marginBottom: 0 }} onClick={() => { rang.current = false; setTotal(total + 180); }}>3분 더</button>
-          <button style={{ ...S.btn, flex: 2, marginBottom: 0 }} onClick={onNext}>{over ? "다음으로" : "다 했어요, 다음으로"}</button>
-        </div>
+      {!over && <p style={{ fontSize: 14, opacity: 0.55, textAlign: "center", margin: "0 0 18px" }}>휴대폰은 내려두세요 · 시간이 되면 알려드릴게요</p>}
+      <div style={{ textAlign: "center", fontSize: over ? 20 : 15, fontWeight: 700, opacity: over ? 1 : 0.5, fontVariantNumeric: "tabular-nums" }}>{over ? "시간이 됐어요" : mmss(left)}</div>
+      <Bar v={1 - Math.max(0, left) / total} dark={!over} />
+      <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
+        <button style={{ ...S.ghost, flex: 1, marginBottom: 0, color: "inherit", borderColor: over ? "var(--line)" : "rgba(255,255,255,.25)" }} onClick={() => { rang.current = false; setTotal(total + 180); }}>3분 더</button>
+        <button style={{ ...S.btn, flex: 2, marginBottom: 0 }} onClick={onNext}>{over ? "다음으로" : "다 했어요"}</button>
       </div>
     </div>
   );
@@ -408,10 +436,11 @@ function Photo({ run, file, onNext }: { run: Run; file: string; onNext: () => vo
   );
 }
 
-// 녹음 대화: 질문이 화면의 주인공. 넘기기는 좌우로 밀거나 버튼
+// 녹음 대화: 질문은 종이(기록지)에 있고, 휴대폰은 녹음만. 화면은 어둡게 물러난다
 function Talk({ scene, run, limit, onNext }: { scene: Scene; run: Run; limit: number; onNext: () => void }) {
   const r = useRec();
   const [qi, setQi] = useState(0);
+  const [showQ, setShowQ] = useState(false);
   const [phase, setPhase] = useState<"ready" | "saving" | "error">("ready");
   const [err, setErr] = useState("");
   const touch = useRef(0);
@@ -422,7 +451,8 @@ function Talk({ scene, run, limit, onNext }: { scene: Scene; run: Run; limit: nu
     setErr("");
     try {
       await r.start(false, "user", limit, async (blob, auto) => {
-        if (auto) alarm();
+        if (auto) alarmSoft();
+        if (musicOn) resumeAmbient(3);
         if (!blob) { setErr("녹음이 비어 있어요"); setPhase("error"); return; }
         setPhase("saving");
         try { await put(run, scene.file!, blob); onNext(); } catch (e: any) { setErr(e.message); setPhase("error"); }
@@ -430,36 +460,41 @@ function Talk({ scene, run, limit, onNext }: { scene: Scene; run: Run; limit: nu
     } catch { setErr("마이크를 쓸 수 있게 허용해주세요"); }
   }
 
+  const dark = r.on;
   return (
-    <div style={{ minHeight: "72vh", display: "flex", flexDirection: "column" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={S.chip}>{scene.room}</div>
-        <div style={{ fontSize: 14, color: "var(--muted)", fontWeight: 600 }}>질문 {qi + 1} / {qs.length}</div>
-      </div>
-      <div
-        onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
-        onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - touch.current; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); }}
-        style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "26px 0" }}
-      >
-        <div key={qi} style={{ ...S.big, ...S.fade(0) }}>{qs[qi]}</div>
-        <div style={{ display: "flex", gap: 6, marginTop: 26 }}>
-          {qs.map((_, i) => <span key={i} onClick={() => setQi(i)} style={{ width: i === qi ? 22 : 8, height: 8, borderRadius: 4, background: i === qi ? "var(--primary)" : "var(--line)", transition: "all .3s" }} />)}
+    <div style={{ position: dark ? "fixed" : "relative", inset: dark ? 0 : undefined, zIndex: dark ? 20 : undefined, background: dark ? "var(--charcoal)" : "transparent", color: dark ? "#FBF5EE" : "var(--ink)", transition: "background 1.2s", minHeight: dark ? undefined : "70vh", display: "flex", flexDirection: "column", padding: dark ? "40px 28px 28px" : 0 }}>
+      <div style={{ fontSize: 13, opacity: 0.65 }}>{scene.room}{scene.sheet ? ` · ${scene.sheet}` : ""}</div>
+
+      {qs.length > 0 && showQ ? (
+        <div
+          onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
+          onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - touch.current; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); }}
+          style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "20px 0" }}
+        >
+          <div style={{ fontSize: 13, opacity: 0.6, marginBottom: 12 }}>질문 {qi + 1} / {qs.length} · 밀어서 넘기기</div>
+          <div key={qi} style={{ ...S.big, ...S.fade(0) }}>{qs[qi]}</div>
+          <div style={{ display: "flex", gap: 6, marginTop: 22 }}>
+            {qs.map((_, i) => <span key={i} onClick={() => setQi(i)} style={{ width: i === qi ? 22 : 8, height: 8, borderRadius: 4, background: i === qi ? "var(--primary)" : dark ? "rgba(255,255,255,.25)" : "var(--line)", transition: "all .3s" }} />)}
+          </div>
         </div>
-      </div>
-      <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-        <button style={{ ...S.ghost, flex: 1, marginBottom: 0 }} disabled={qi === 0} onClick={() => go(-1)}>이전 질문</button>
-        <button style={{ ...S.ghost, flex: 1, marginBottom: 0 }} disabled={qi === qs.length - 1} onClick={() => go(1)}>다음 질문</button>
-      </div>
+      ) : (
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "20px 0" }}>
+          <div style={{ ...S.big, ...S.fade(0) }}>{dark ? (qs.length ? `${scene.sheet || "기록지"}의 질문을\n하나씩 읽어드리세요` : fill(scene.title, run.setup)) : fill(scene.title, run.setup)}</div>
+          {dark && <p style={{ fontSize: 15, opacity: 0.6, marginTop: 16 }}>휴대폰은 내려두고, 서로를 보면서요</p>}
+        </div>
+      )}
+      {qs.length > 0 && <button style={{ ...S.ghost, border: "none", color: "inherit", opacity: 0.7, fontSize: 14 }} onClick={() => setShowQ(!showQ)}>{showQ ? "질문 닫기" : "기록지가 없다면, 화면으로 질문 보기"}</button>}
+
       {r.on ? (
-        <div style={{ ...S.recBox }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontWeight: 700 }}>
-            <span style={S.dot} /> 녹음 중 · {mmss(limit - r.sec)} 남음
+        <div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontWeight: 700, fontSize: 15 }}>
+            <span style={S.dot} /> 녹음 중 · {mmss(limit - r.sec)}
           </div>
           <Bar v={r.sec / limit} dark />
           <button style={{ ...S.btn, marginTop: 16, marginBottom: 0 }} onClick={r.stop}>이야기를 마쳤어요</button>
         </div>
       ) : phase === "saving" ? (
-        <p style={{ ...S.p, textAlign: "center" }}>대화를 저장하는 중이에요…</p>
+        <p style={{ ...S.p, textAlign: "center" }}>저장하는 중이에요…</p>
       ) : (
         <>
           {err && <p style={S.err}>{err}</p>}
@@ -473,8 +508,7 @@ function Talk({ scene, run, limit, onNext }: { scene: Scene; run: Run; limit: nu
 
 function Interview({ scene, run, factor, budget, onNext }: { scene: Scene; run: Run; factor: number; budget: number; onNext: () => void }) {
   const all = scene.vqs || [];
-  // 늦어지면 질문을 줄인다 (첫 질문·두 번째·마지막만)
-  const list = factor < 0.8 || budget < 15 * 60 ? all.filter((_, i) => i === 0 || i === 1 || i === all.length - 1) : all;
+    const list = factor < 0.8 || budget < 15 * 60 ? all.filter((_, i) => i >= all.length - 2) : all; // 늦으면 깊은 두 질문만
   const r = useRec();
   const [qi, setQi] = useState(0);
   const [ready, setReady] = useState(false); // 질문마다 '휴대폰 넘기기' 안내를 먼저 보여준다
@@ -487,14 +521,14 @@ function Interview({ scene, run, factor, budget, onNext }: { scene: Scene; run: 
   const { parent: P, kid: K } = run.setup;
   const item = list[qi];
   const q = fill(item.q, run.setup);
-  const who = item.who === "P" ? `${P}가 답해요` : item.who === "K" ? `${K}이 답해요` : "함께 답해요";
-  const hold = item.who === "P" ? `휴대폰은 ${K}이 들어주세요` : item.who === "K" ? `휴대폰은 ${P}가 들어주세요` : "휴대폰을 거치대에 세우고 나란히 앉아주세요";
+  const who = item.who === "P" ? `${P}가 답해요` : `${K}이 답해요`;
+  const hold = item.who === "P" ? `휴대폰은 ${K}이 들어주세요` : `휴대폰은 ${P}가 들어주세요`;
   const last = qi === list.length - 1;
 
   useEffect(() => {
     setReady(false);
-    setFacing(item.who === "both" ? "user" : "environment");
-    if (qi > 0) say(`다음은 ${who.replace(" 답해요", "")} 답할 차례예요. ${hold}.`);
+    setFacing("environment");
+    if (qi > 0) say([`이번엔, ${who.replace(" 답해요", "")} 답할 차례예요.`]);
   }, [qi]);
   const go = () => (last ? onNext() : setQi(qi + 1));
   const n = `interview-${all.indexOf(item) + 1}`;
@@ -692,7 +726,7 @@ function Done({ run, onReset }: { run: Run; onReset: () => void }) {
   const url = typeof window !== "undefined" ? `${window.location.origin}/studio/r/${run.sid}` : "";
   const [copied, setCopied] = useState(false);
   const [reviewed, setReviewed] = useState(false);
-  useEffect(() => { say(`오늘 함께해주셔서 고마워요. 0호는 ${STUDIO.keepHours}시간 동안만 열려 있으니, 링크를 꼭 저장해두세요.`); try { setReviewed(localStorage.getItem("studio-reviewed") === run.sid); } catch {} }, []);
+  useEffect(() => { stopAmbient(6); say(["오늘 함께해주셔서, 고마워요.", "링크를 꼭, 저장해두세요."]); try { setReviewed(localStorage.getItem("studio-reviewed") === run.sid); } catch {} }, []);
   async function share() {
     try {
       if (navigator.share) await navigator.share({ title: "우리집 레코드 0호", text: `오늘 ${run.setup.parent}와 남긴 기록 (${STUDIO.keepHours}시간 동안만 열려요)`, url });
