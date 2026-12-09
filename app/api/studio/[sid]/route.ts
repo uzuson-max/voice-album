@@ -4,7 +4,11 @@ import { SID_RE, STUDIO } from "@/lib/studio";
 
 export const dynamic = "force-dynamic";
 
-// 결과 페이지: 체험 시작(meta.json) 후 24시간 동안만 보고 내려받을 수 있다
+async function readJson(store: any, path: string) {
+  try { const { data } = await store.download(path); return data ? JSON.parse(await data.text()) : null; } catch { return null; }
+}
+
+// 결과 다이어리: 체험 시작(meta.json) 후 24시간 동안만 보고 내려받을 수 있다
 export async function GET(_req: Request, { params }: { params: { sid: string } }) {
   if (!SID_RE.test(params.sid)) return NextResponse.json({ error: "잘못된 주소" }, { status: 400 });
   const store = admin().storage.from(BUCKET);
@@ -16,33 +20,34 @@ export async function GET(_req: Request, { params }: { params: { sid: string } }
   const expiresAt = new Date(meta.created_at || meta.updated_at || Date.now()).getTime() + STUDIO.keepHours * 3600_000;
   if (Date.now() > expiresAt) return NextResponse.json({ error: "보관 시간이 끝났어요", expired: true }, { status: 410 });
 
-  let setup: any = {};
-  try {
-    const { data } = await store.download(`${dir}/meta.json`);
-    if (data) setup = JSON.parse(await data.text());
-  } catch {}
-
+  const [setup, diary] = await Promise.all([readJson(store, `${dir}/meta.json`), readJson(store, `${dir}/diary.json`)]);
   const files = [];
   for (const f of list || []) {
-    if (f.name.endsWith(".json")) continue;
+    if (f.name.endsWith(".json") || f.name.startsWith("review-")) continue;
     const path = `${dir}/${f.name}`;
     const [{ data: view }, { data: dl }] = await Promise.all([
       store.createSignedUrl(path, 3600),
       store.createSignedUrl(path, 3600, { download: `우리집레코드_${f.name}` }),
     ]);
-    const mime = (f.metadata as any)?.mimetype || "";
-    files.push({ name: f.name, mime, url: view?.signedUrl, download: dl?.signedUrl });
+    files.push({ name: f.name, mime: (f.metadata as any)?.mimetype || "", url: view?.signedUrl, download: dl?.signedUrl });
   }
-  return NextResponse.json({ setup, expiresAt, files });
+  return NextResponse.json({ setup: setup || {}, diary, expiresAt, files });
 }
 
-// '매주 질문 주고받기' 관심 표시 — 출시되면 연락할 번호를 남긴다
+// 후기(review) · '매주 질문 주고받기' 알림 신청(interest)
 export async function POST(req: Request, { params }: { params: { sid: string } }) {
   if (!SID_RE.test(params.sid)) return NextResponse.json({ error: "잘못된 주소" }, { status: 400 });
-  const { phone } = await req.json().catch(() => ({} as any));
-  const body = JSON.stringify({ phone: String(phone || "").replace(/[^0-9]/g, "").slice(0, 11), at: new Date().toISOString() });
+  const b = await req.json().catch(() => ({} as any));
+  const at = new Date().toISOString();
+  let name = "interest.json", body: any;
+  if (b.type === "review") {
+    name = "review.json";
+    body = { stars: Math.min(5, Math.max(0, Number(b.stars) || 0)), text: String(b.text || "").slice(0, 500), consent: !!b.consent, voice: !!b.voice, at };
+  } else {
+    body = { phone: String(b.phone || "").replace(/[^0-9]/g, "").slice(0, 11), at };
+  }
   await admin().storage.from(BUCKET)
-    .upload(`studio/${params.sid}/interest.json`, new Blob([body], { type: "application/json" }), { upsert: true })
+    .upload(`studio/${params.sid}/${name}`, new Blob([JSON.stringify(body)], { type: "application/json" }), { upsert: true })
     .catch(() => {});
   return NextResponse.json({ ok: true });
 }

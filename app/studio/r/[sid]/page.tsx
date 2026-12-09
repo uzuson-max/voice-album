@@ -1,15 +1,12 @@
 "use client";
-// 스튜디오 체험 결과 '우리집 레코드 0호' — 24시간 동안만 보고 내려받을 수 있다
+// 스튜디오 체험 결과 — 그날 하루를 순서대로 엮은 '0호 다이어리' (24시간 동안만 열림)
 import { useEffect, useState } from "react";
 import { STUDIO } from "@/lib/studio";
 
 type F = { name: string; mime: string; url: string; download: string };
-const LABEL: Record<string, string> = {
-  talk: "차 마시며 나눈 이야기", lp: "그 시절 노래와 이야기", drawing: "서로 그려준 얼굴", letter: "서로에게 쓴 편지",
-};
 
 export default function StudioResult({ params }: { params: { sid: string } }) {
-  const [d, setD] = useState<{ setup: any; expiresAt: number; files: F[] } | null>(null);
+  const [d, setD] = useState<{ setup: any; diary: any; expiresAt: number; files: F[] } | null>(null);
   const [err, setErr] = useState("");
   const [now, setNow] = useState(Date.now());
   const [phone, setPhone] = useState("");
@@ -25,81 +22,126 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
   }, [params.sid]);
 
   async function interest() {
-    await fetch(`/api/studio/${params.sid}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone }) }).catch(() => {});
+    await fetch(`/api/studio/${params.sid}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "interest", phone }) }).catch(() => {});
     setSent(true);
   }
 
   if (err) return <div style={S.page}><h1 style={{ ...S.h1, marginTop: 80 }}>{err}</h1><p style={S.p}>보관 시간({STUDIO.keepHours}시간)이 지났거나 주소가 잘못됐어요.</p></div>;
-  if (!d) return <div style={S.page}><p style={{ ...S.p, marginTop: 80, textAlign: "center" }}>불러오는 중…</p></div>;
+  if (!d) return <div style={S.page}><p style={{ ...S.p, marginTop: 80, textAlign: "center" }}>0호를 펼치는 중…</p></div>;
 
-  const P = d.setup.parent || "부모님", K = d.setup.kid || "";
+  const P = d.setup.parent || "부모님", K = d.setup.kid || "나";
   const base = (n: string) => n.replace(/\.[a-z0-9]+$/, "");
-  const cover = d.files.find((f) => base(f.name) === "cover");
-  const clips = d.files.filter((f) => base(f.name).startsWith("interview-"));
-  const others = d.files.filter((f) => f !== cover && !clips.includes(f));
+  const get = (k: string) => d.files.find((f) => base(f.name) === k);
+  const clips = d.files.filter((f) => base(f.name).startsWith("interview-")).sort((a, b) => a.name.localeCompare(b.name));
+  const cover = get("cover");
+  const start = d.diary?.t0 || (d.setup.at ? Date.parse(d.setup.at) : 0);
+  const when = start ? new Date(start).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }) : "";
+  const day = start ? new Date(start).toLocaleDateString("ko-KR", { month: "long", day: "numeric" }) : "";
   const hours = Math.max(0, Math.floor((d.expiresAt - now) / 3600_000));
   const mins = Math.max(0, Math.floor(((d.expiresAt - now) % 3600_000) / 60_000));
 
   return (
-    <div style={S.page}>
-      <div style={{ ...S.card, textAlign: "center", background: "var(--rose-tint)", border: "none" }}>
-        <b>{hours}시간 {mins}분 뒤에 사라져요</b>
-        <div style={{ fontSize: 13, color: "var(--rose-ink)", marginTop: 4 }}>필요한 건 지금 내려받아 주세요</div>
+    <div style={{ background: "var(--ground)", minHeight: "100vh" }}>
+      <div style={{ position: "sticky", top: 0, zIndex: 5, background: "var(--rose-tint)", color: "var(--rose-ink)", fontSize: 13, textAlign: "center", padding: "9px 0", fontWeight: 600 }}>
+        {hours}시간 {mins}분 뒤에 사라져요 · 필요한 건 지금 내려받아 주세요
       </div>
-
-      {cover && (
-        <div style={{ marginBottom: 20 }}>
-          <img src={cover.url} alt="표지" style={{ width: "100%", borderRadius: 16, display: "block" }} />
-          <a href={cover.download} style={S.dl}>표지 내려받기</a>
-        </div>
-      )}
-      {!cover && <h1 style={S.h1}>{P}와 {K}의 0호</h1>}
-
-      {clips.length > 0 && <h2 style={S.h2}>서로에게 물은 것들</h2>}
-      {clips.map((f, i) => (
-        <div key={f.name} style={S.card}>
-          <div style={S.label}>인터뷰 {i + 1}</div>
-          <video src={f.url} controls playsInline preload="metadata" style={{ width: "100%", borderRadius: 10, background: "#000" }} />
-          <a href={f.download} style={S.dl}>영상 내려받기</a>
-        </div>
-      ))}
-
-      {others.length > 0 && <h2 style={S.h2}>오늘 남긴 것들</h2>}
-      {others.map((f) => {
-        const b = base(f.name);
-        const img = f.mime.startsWith("image/") || /\.(jpe?g|png)$/.test(f.name);
-        return (
-          <div key={f.name} style={S.card}>
-            <div style={S.label}>{LABEL[b] || b}</div>
-            {img ? <img src={f.url} alt="" style={{ width: "100%", borderRadius: 10 }} /> : <audio src={f.url} controls preload="metadata" style={{ width: "100%" }} />}
-            <a href={f.download} style={S.dl}>내려받기</a>
+      <div style={S.page}>
+        {/* 표지 */}
+        {cover ? (
+          <div style={{ margin: "6px 0 8px" }}>
+            <img src={cover.url} alt="표지" style={{ width: "100%", borderRadius: 6, display: "block", boxShadow: "0 18px 40px rgba(47,43,40,.25)" }} />
+            <a href={cover.download} style={S.dl}>표지 내려받기</a>
           </div>
-        );
-      })}
+        ) : <h1 style={{ ...S.h1, marginTop: 30 }}>{P}와 {K}의 0호</h1>}
 
-      <div style={{ ...S.card, background: "var(--charcoal)", color: "#FBF5EE", border: "none", marginTop: 30 }}>
-        <div style={{ fontSize: 12, letterSpacing: ".12em", color: "var(--ochre-hi)", fontWeight: 700 }}>준비 중</div>
-        <div style={{ fontFamily: "var(--serif)", fontSize: 22, fontWeight: 600, margin: "8px 0", lineHeight: 1.5 }}>오늘 같은 질문을,<br />매주 {P}와 주고받아요</div>
-        <p style={{ fontSize: 14, lineHeight: 1.7, opacity: 0.8, margin: "0 0 14px" }}>{P}와 나에게 매주 질문이 하나씩 가고, 둘 다 답하면 서로의 답이 열려요. 기록은 사라지지 않고 계속 쌓여요. · {STUDIO.sub}</p>
-        {sent ? <b>열리면 가장 먼저 알려드릴게요</b> : (
-          <>
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="휴대폰 번호 (열리면 알려드려요)" style={S.input} />
-            <button style={S.btn} onClick={interest}>열리면 알려주세요</button>
-          </>
-        )}
+        <Chapter n="01" t={`${day} ${when}`}>{K}과 {P}가 STUDIO HAP의 문을 열었어요.<br />오늘은 정답이 없고, 끝까지 들어주고,<br />평소에 못 하던 말을 해도 되는 날이었어요.</Chapter>
+
+        <Chapter n="02" t="차가 우러나는 동안">{K}이 고른 차가 우러나는 동안,<br />서로의 얼굴을 이렇게 오래 바라봤어요.</Chapter>
+        <Item f={get("drawing")} label="서로 그려준 얼굴" />
+
+        <Chapter n="03" t="차 한 잔의 이야기">따뜻한 차를 사이에 두고,<br />{P}의 젊은 날을 처음으로 물어봤어요.</Chapter>
+        <Item f={get("talk")} label="차 마시며 나눈 이야기" />
+
+        {get("lp") && <>
+          <Chapter n="04" t="그 시절 노래">레코드가 돌아가고,<br />{P}의 스무 살이 잠깐 돌아왔어요.</Chapter>
+          <Item f={get("lp")} label="그 시절 노래와 이야기" />
+        </>}
+
+        {clips.length > 0 && <Chapter n="05" t="서로에게 물은 것들">카메라를 서로에게 건네며,<br />평소엔 묻지 못한 걸 물었어요.</Chapter>}
+        {clips.map((f, i) => <Item key={f.name} f={f} label={`인터뷰 ${i + 1}`} />)}
+
+        <Chapter n="06" t="처음 쓴 한 줄 아래에">처음 덮어두었던 한 줄 아래,<br />오늘 새로 알게 된 {P}를 덧붙였어요.</Chapter>
+        <Item f={get("letter")} label="두 사람의 기록지" />
+
+        <div style={{ textAlign: "center", margin: "44px 0 10px" }}>
+          <div style={S.eyebrow}>THE END OF VOL.0</div>
+          <div style={{ fontFamily: "var(--serif)", fontSize: 24, fontWeight: 600, marginTop: 10, lineHeight: 1.5 }}>
+            오늘 {P}와 함께한 시간{d.diary?.minutes ? <><br />{d.diary.minutes}분</> : ""}
+          </div>
+        </div>
+
+        {/* 다음 호 예고 — 월 구독 */}
+        <div style={{ background: "var(--charcoal)", color: "#FBF5EE", borderRadius: 18, padding: 24, marginTop: 36 }}>
+          <div style={{ fontSize: 12, letterSpacing: ".14em", color: "var(--ochre-hi)", fontWeight: 700 }}>NEXT · VOL.1</div>
+          <div style={{ fontFamily: "var(--serif)", fontSize: 23, fontWeight: 600, margin: "10px 0 16px", lineHeight: 1.5 }}>오늘 시작한 이야기,<br />집에서도 이어갈 수 있어요</div>
+          {[
+            [`매주 질문 하나`, `${P}와 나에게 같은 주제의 질문이 가요. 둘 다 답해야 서로의 답이 열려요`],
+            [`${P}의 자장가`, `마음이 지친 날 다시 듣고 싶은 목소리를 한 곡 남겨요`],
+            [`${P}표 그 음식`, `제일 좋아하는 ${P} 음식, 만드는 모습을 영상으로 남겨요`],
+            [`사라지지 않는 기록`, `24시간이 아니라, 계속 쌓이고 언제든 다시 열어봐요`],
+          ].map(([t, s]) => (
+            <div key={t} style={{ padding: "12px 0", borderTop: "1px solid rgba(255,255,255,.14)" }}>
+              <div style={{ fontWeight: 700, fontSize: 16 }}>{t}</div>
+              <div style={{ fontSize: 14, opacity: 0.75, lineHeight: 1.6, marginTop: 3 }}>{s}</div>
+            </div>
+          ))}
+          <div style={{ fontSize: 14, color: "var(--ochre-hi)", margin: "12px 0 14px", fontWeight: 600 }}>준비 중 · {STUDIO.sub}</div>
+          {sent ? <b>열리면 가장 먼저 알려드릴게요</b> : (
+            <>
+              <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="휴대폰 번호" style={S.input} />
+              <button style={S.btn} onClick={interest}>열리면 알려주세요</button>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
+function Chapter({ n, t, children }: { n: string; t: string; children: React.ReactNode }) {
+  return (
+    <div style={{ margin: "40px 0 14px" }}>
+      <div style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
+        <span style={{ fontSize: 13, fontWeight: 700, color: "var(--accent)" }}>{n}</span>
+        <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 600 }}>{t}</span>
+      </div>
+      <p style={{ fontFamily: "var(--serif)", fontSize: 19, lineHeight: 1.8, margin: "8px 0 0", fontWeight: 600 }}>{children}</p>
+    </div>
+  );
+}
+
+function Item({ f, label }: { f?: F; label: string }) {
+  if (!f) return null;
+  const img = f.mime.startsWith("image/") || /\.(jpe?g|png)$/.test(f.name);
+  const video = f.mime.startsWith("video/") || f.name.startsWith("interview-");
+  return (
+    <div style={S.card}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: "var(--muted)", marginBottom: 10 }}>{label}</div>
+      {img ? <img src={f.url} alt="" style={{ width: "100%", borderRadius: 10, display: "block" }} />
+        : video ? <video src={f.url} controls playsInline preload="metadata" style={{ width: "100%", borderRadius: 10, background: "#000" }} />
+        : <audio src={f.url} controls preload="metadata" style={{ width: "100%" }} />}
+      <a href={f.download} style={S.dl}>내려받기</a>
+    </div>
+  );
+}
+
 const S = {
-  page: { maxWidth: 480, margin: "0 auto", padding: "20px 20px 60px", minHeight: "100vh" } as React.CSSProperties,
+  page: { maxWidth: 480, margin: "0 auto", padding: "16px 20px 70px" } as React.CSSProperties,
+  eyebrow: { fontSize: 12, letterSpacing: ".14em", color: "var(--accent)", fontWeight: 700 } as React.CSSProperties,
   h1: { fontFamily: "var(--serif)", fontSize: 28, fontWeight: 600, margin: "16px 0" } as React.CSSProperties,
-  h2: { fontFamily: "var(--serif)", fontSize: 21, fontWeight: 600, margin: "28px 0 12px" } as React.CSSProperties,
   p: { fontSize: 16, lineHeight: 1.7, color: "var(--muted)" } as React.CSSProperties,
-  card: { background: "var(--card)", border: "1px solid var(--line)", borderRadius: 16, padding: 18, marginBottom: 14 } as React.CSSProperties,
-  label: { fontSize: 15, fontWeight: 700, marginBottom: 10 } as React.CSSProperties,
-  dl: { display: "block", textAlign: "center", marginTop: 10, padding: "12px 0", borderRadius: 12, border: "1px solid var(--line)", color: "var(--ink)", fontWeight: 600, fontSize: 15, textDecoration: "none" } as React.CSSProperties,
+  card: { background: "var(--card)", border: "1px solid var(--line)", borderRadius: 16, padding: 14, marginBottom: 12 } as React.CSSProperties,
+  dl: { display: "block", textAlign: "center", marginTop: 10, padding: "11px 0", borderRadius: 12, border: "1px solid var(--line)", color: "var(--ink)", fontWeight: 600, fontSize: 14, textDecoration: "none" } as React.CSSProperties,
   input: { width: "100%", padding: "14px 12px", fontSize: 16, borderRadius: 12, border: "none", marginBottom: 10 } as React.CSSProperties,
   btn: { width: "100%", padding: "15px 0", fontSize: 16, fontWeight: 700, borderRadius: 12, border: "none", background: "var(--primary)", color: "var(--on-primary)" } as React.CSSProperties,
 };
