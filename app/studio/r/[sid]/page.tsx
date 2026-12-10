@@ -1,7 +1,7 @@
 "use client";
-// 스튜디오 체험 결과 — 그날 하루를 순서대로 엮은 '0호 다이어리' (24시간 동안만 열림)
+// 스튜디오 체험 결과 — 그날 하루를 순서대로 엮은 기록 (24시간 동안만 열림)
 import { useEffect, useState } from "react";
-import { STUDIO } from "@/lib/studio";
+import { STUDIO, THEME } from "@/lib/studio";
 
 type F = { name: string; mime: string; url: string; download: string };
 
@@ -27,7 +27,7 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
   }
 
   if (err) return <div style={S.page}><h1 style={{ ...S.h1, marginTop: 80 }}>{err}</h1><p style={S.p}>보관 시간({STUDIO.keepHours}시간)이 지났거나 주소가 잘못됐어요.</p></div>;
-  if (!d) return <div style={S.page}><p style={{ ...S.p, marginTop: 80, textAlign: "center" }}>0호를 펼치는 중…</p></div>;
+  if (!d) return <div style={S.page}><p style={{ ...S.p, marginTop: 80, textAlign: "center" }}>오늘의 기록을 펼치는 중…</p></div>;
 
   const P = d.setup.parent || "부모님", K = d.setup.kid || "나";
   const base = (n: string) => n.replace(/\.[a-z0-9]+$/, "");
@@ -52,22 +52,29 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
             <img src={cover.url} alt="표지" style={{ width: "100%", borderRadius: 6, display: "block", boxShadow: "0 18px 40px rgba(47,43,40,.25)" }} />
             <a href={cover.download} style={S.dl}>표지 내려받기</a>
           </div>
-        ) : <h1 style={{ ...S.h1, marginTop: 30 }}>{P}와 {K}의 0호</h1>}
+        ) : <h1 style={{ ...S.h1, marginTop: 30 }}>{P}와 {K}의 〈{THEME.name}〉</h1>}
 
-        <Chapter n="01" t={`${day} ${when}`}>{K}과 {P}가 STUDIO HAP의 문을 열었어요.<br />오늘은 정답이 없고, 끝까지 들어주고,<br />평소에 못 하던 말을 해도 되는 날이었어요.</Chapter>
+        <div style={{ textAlign: "center", margin: "26px 0 0" }}>
+          <div style={S.eyebrow}>우리집 레코드 · {THEME.no}</div>
+          <div style={{ fontFamily: "var(--serif)", fontSize: 24, fontWeight: 600, marginTop: 6 }}>〈{THEME.name}〉</div>
+        </div>
 
-        <Chapter n="02" t="차가 우러나는 동안">{K}이 고른 차가 우러나는 동안,<br />서로의 얼굴을 이렇게 오래 바라봤어요.</Chapter>
+        <Chapter n="01" t={`${day} ${when}`}>{K}과 {P}가 STUDIO HAP의 문을 열었어요.<br />어떤 대답이든 괜찮고, 말이 끝날 때까지 기다려주고,<br />아껴둔 말을 꺼내도 되는 날이었어요.</Chapter>
+        <Item f={get("door")} label="문 앞에서, 첫 장" />
+
+        <Chapter n="02" t="차가 우러나는 동안">{K}이 고른 차가 우러나는 동안,<br />말없이 1분, 서로의 눈을 바라보고<br />눈가의 주름까지 천천히 그렸어요.</Chapter>
         <Item f={get("drawing")} label="서로 그려준 얼굴" />
+        <Item f={get("hands")} label={`찻잔을 감싼 ${P}의 두 손`} />
 
         <Chapter n="03" t="차 한 잔의 이야기">이번엔 {P}가 주인공이었어요.<br />{P}의 젊은 날과, 혼자 꾸던 꿈을 물어봤어요.</Chapter>
         <Item f={get("talk")} label="차 마시며 나눈 이야기" />
 
         {get("lp") && <>
-          <Chapter n="04" t="그 시절 노래">레코드가 돌아가고,<br />{P}의 스무 살이 잠깐 돌아왔어요.</Chapter>
+          <Chapter n="04" t="그 시절 노래">{P}가 고른 노래가 흐르고,<br />{P}의 스무 살이 잠깐 돌아왔어요.</Chapter>
           <Item f={get("lp")} label="그 시절 노래와 이야기" />
         </>}
 
-        {clips.length > 0 && <Chapter n="05" t="이제 서로에게">카메라를 서로에게 건네며,<br />한 번도 말 못 했던 것을 물었어요.</Chapter>}
+        {clips.length > 0 && <Chapter n="05" t="서로에게 묻는 시간">휴대폰을 번갈아 건네며,<br />평소엔 묻지 않았던 것을 물었어요.</Chapter>}
         {clips.map((f, i) => <Item key={f.name} f={f} label={`인터뷰 ${i + 1}`} />)}
 
         <Chapter n="06" t="마주 보고 읽은 편지">처음 덮어두었던 한 줄을 다시 열고,<br />오늘 알게 된 {P}를 덧붙여<br />서로의 눈을 보며 읽어주었어요.</Chapter>
@@ -75,15 +82,15 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
         <Item f={get("letter")} label="두 사람의 기록지" />
 
         <div style={{ textAlign: "center", margin: "44px 0 10px" }}>
-          <div style={S.eyebrow}>THE END OF VOL.0</div>
+          <div style={S.eyebrow}>THE END · {THEME.no}</div>
           <div style={{ fontFamily: "var(--serif)", fontSize: 24, fontWeight: 600, marginTop: 10, lineHeight: 1.5 }}>
-            오늘 {P}와 함께한 시간{d.diary?.minutes ? <><br />{d.diary.minutes}분</> : ""}
+            {d.diary?.minutes >= 30 ? <>오늘 {P}와 마주 앉은 시간<br />{d.diary.minutes}분</> : <>오늘, {P}와 마주 앉았어요</>}
           </div>
         </div>
 
         {/* 다음 호 예고 — 월 구독 */}
         <div style={{ background: "var(--charcoal)", color: "#FBF5EE", borderRadius: 18, padding: 24, marginTop: 36 }}>
-          <div style={{ fontSize: 12, letterSpacing: ".14em", color: "var(--ochre-hi)", fontWeight: 700 }}>NEXT · VOL.1</div>
+          <div style={{ fontSize: 12, letterSpacing: ".14em", color: "var(--ochre-hi)", fontWeight: 700 }}>NEXT · 집에서 이어가기</div>
           <div style={{ fontFamily: "var(--serif)", fontSize: 23, fontWeight: 600, margin: "10px 0 16px", lineHeight: 1.5 }}>오늘 시작한 이야기,<br />집에서도 이어갈 수 있어요</div>
           {[
             [`매주 질문 하나`, `${P}와 나에게 같은 주제의 질문이 가요. 둘 다 답해야 서로의 답이 열려요`],

@@ -1,9 +1,9 @@
 "use client";
-// 스튜디오 합 오프라인 체험 '우리집 레코드 0호'
+// 스튜디오 합 오프라인 체험 — 우리집 레코드 THEME 01 〈마주 앉는 날〉
 // 예약 문자 링크(/studio?c=입장코드)로 열고, 이 화면이 진행자 목소리·장소 이동·시간·녹음·녹화를 모두 맡는다
 import { useEffect, useRef, useState } from "react";
 import { browserClient } from "@/lib/supabaseBrowser";
-import { SCENES, STUDIO, PROMISES, fill, pace, scaled, shouldCut, type Setup, type Scene } from "@/lib/studio";
+import { SCENES, STUDIO, PROMISES, THEME, fill, pace, scaled, shouldCut, type Setup, type Scene } from "@/lib/studio";
 import { startAmbient, duckAmbient, resumeAmbient, quietAmbient, stopAmbient, toggleMute } from "@/lib/ambient";
 
 const KEY = "studio-run";
@@ -182,7 +182,7 @@ export default function StudioPage() {
   }
 
   const scene = SCENES[run.idx];
-  if (scene.kind === "intro") return <Intro run={run} onNext={() => next({ t0: Date.now() })} />;
+  if (scene.kind === "intro") return <Intro run={run} onNext={() => next()} />;
   return (
     <div style={S.page}>
       <TopBar run={run} />
@@ -207,11 +207,11 @@ function Welcome({ onStart }: { onStart: (r: Run) => void }) {
 
   async function start() {
     if (!parent || !kid) return setErr("누구와 오셨는지 골라주세요");
-    unlockSound();
+    unlockSound(); startAmbient(); // 배경음은 시작부터 잔잔하게
     setBusy(true); setErr("");
     const setup: Setup = { parent, kid, ...(birth ? { birth: Number(birth) } : {}) };
     const r: Run = { sid: crypto.randomUUID(), code: code.trim(), setup, idx: 0, t0: Date.now(), log: {} };
-    (SCENES[0].say || []).forEach((t) => ttsUrl(fill(t, setup))); // 첫 인사 목소리를 미리 받아둔다
+    (SCENES[1].say || []).forEach((t) => ttsUrl(fill(t, setup))); // 첫 인사 목소리를 미리 받아둔다
     try { await put(r, "meta", json({ ...setup, at: new Date().toISOString() })); onStart(r); }
     catch (e: any) { setErr(e.message); setBusy(false); }
   }
@@ -219,9 +219,9 @@ function Welcome({ onStart }: { onStart: (r: Run) => void }) {
   return (
     <div style={S.page}>
       <div style={{ ...S.fade(0), marginTop: 28 }}>
-        <div style={S.eyebrow}>STUDIO HAP × 우리집 레코드</div>
-        <h1 style={S.h1}>오늘, 우리 가족의<br />0호를 만들어요</h1>
-        <p style={S.p}>차를 내려드리고, 얼굴을 그리고, 그 시절 노래를 듣고,<br />서로를 인터뷰해요. 약 50분 동안<br />진행자 목소리가 안내해드려요.</p>
+        <div style={S.eyebrow}>우리집 레코드 · {THEME.no}</div>
+        <h1 style={S.h1}>오늘은<br />〈{THEME.name}〉이에요</h1>
+        <p style={S.p}>차를 내려드리고, 서로의 얼굴을 그리고,<br />그 시절 노래를 듣고, 서로에게 묻고,<br />마주 보고 편지를 읽어요.<br />약 50분, 진행자 목소리가 함께해요.</p>
       </div>
       <div style={{ ...S.card, ...S.fade(1) }}>
         <div style={S.label}>오늘 함께 오신 분은</div>
@@ -249,16 +249,16 @@ function Welcome({ onStart }: { onStart: (r: Run) => void }) {
 
 // 입장: 어두운 화면 + 시작음 + 진행자 인사 + 오늘의 약속 (약속은 한 줄씩 천천히)
 function Intro({ run, onNext }: { run: Run; onNext: () => void }) {
-  const sc = SCENES[0];
+  const sc = SCENES[run.idx];
   useEffect(() => {
     alarmSoft();
     const t = setTimeout(() => say([...(sc.say || []).map((x) => fill(x, run.setup)), ...PROMISES], 1300), 1200);
-    (SCENES[1].say || []).forEach((x) => ttsUrl(fill(x, run.setup)));
+    (SCENES[run.idx + 1]?.say || []).forEach((x) => ttsUrl(fill(x, run.setup)));
     return () => clearTimeout(t);
   }, []);
   return (
     <div style={{ minHeight: "100vh", background: "var(--charcoal)", color: "#FBF5EE", padding: "60px 28px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
-      <div style={{ ...S.eyebrow, color: "var(--ochre-hi)", ...S.fade(0) }}>VOL.0 · {run.setup.kid}과 {run.setup.parent}의 날</div>
+      <div style={{ ...S.eyebrow, color: "var(--ochre-hi)", ...S.fade(0) }}>{THEME.no} · {THEME.name}</div>
       <h1 style={{ ...S.h1, color: "#FBF5EE", fontSize: 34, ...S.fade(1) }}>어서 오세요</h1>
       <div style={{ margin: "22px 0 44px" }}>
         <div style={{ fontSize: 14, opacity: 0.7, marginBottom: 14, ...S.fade(3) }}>오늘의 약속</div>
@@ -282,7 +282,7 @@ function alarmSoft() {
 }
 
 function TopBar({ run }: { run: Run }) {
-  const rooms = ["테이블", "LP 소파", "블루존", "책상"];
+  const rooms = ["테이블", "LP 소파", "블루존", "책상", "마무리"];
   const cur = SCENES[run.idx]?.room;
   const [now, setNow] = useState(Date.now());
   const [speaking, setSpeaking] = useState(false);
@@ -346,8 +346,8 @@ function SceneView({ scene, run, onNext }: { scene: Scene; run: Run; onNext: (p?
   const done = () => onNext(late ? { lateSaid: true } : {});
 
   if (hasDo && phase === "do") {
-    if (scene.kind === "timer") return <TimerDo scene={scene} run={run} sec={scaled(scene.plan, factor)} onNext={done} />;
-    if (scene.kind === "audio") return <Talk scene={scene} run={run} limit={scaled(scene.plan, factor)} onNext={done} />;
+    if (scene.kind === "timer") return <TimerDo scene={scene} run={run} sec={scaled(scene, factor)} onNext={done} />;
+    if (scene.kind === "audio") return <Talk scene={scene} run={run} limit={scaled(scene, factor)} onNext={done} />;
     if (scene.kind === "video") return <Interview scene={scene} run={run} factor={factor} budget={budget} onNext={done} />;
   }
   return (
@@ -361,7 +361,7 @@ function SceneView({ scene, run, onNext }: { scene: Scene; run: Run; onNext: (p?
         {scene.lines.map(f).filter(Boolean).map((l, i) => <p key={i} style={{ ...S.line, ...S.fade(i + 1) }}>{l}</p>)}
       </div>
       {hasDo && <button style={{ ...S.btn, ...S.fade(3) }} onClick={() => { hush(); setPhase("do"); }}>{scene.kind === "timer" ? "시작할게요" : scene.kind === "video" ? "자리 잡았어요" : "녹음 준비할게요"}</button>}
-      {scene.kind === "photo" && <Photo run={run} file={scene.file!} onNext={done} />}
+      {(scene.kind === "photo" || scene.kind === "door") && <Photo run={run} file={scene.file!} cam={scene.cam} onNext={done} />}
       {scene.kind === "cover" && <Cover run={run} onNext={done} />}
       {scene.kind === "review" && <Review run={run} onNext={done} />}
     </>
@@ -385,6 +385,7 @@ function TimerDo({ scene, run, sec, onNext }: { scene: Scene; run: Run; sec: num
   const [t0] = useState(Date.now());
   const [left, setLeft] = useState(sec);
   const rang = useRef(false);
+  useEffect(() => { if (scene.doSay) say(scene.doSay.map((x) => fill(x, run.setup))); }, []);
   useEffect(() => {
     const t = setInterval(() => {
       const l = total - Math.floor((Date.now() - t0) / 1000);
@@ -401,7 +402,10 @@ function TimerDo({ scene, run, sec, onNext }: { scene: Scene; run: Run; sec: num
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 20, background: over ? "var(--ground)" : "var(--charcoal)", color: over ? "var(--ink)" : "#FBF5EE", transition: "background 1.5s, color 1.5s", display: "flex", flexDirection: "column", padding: "40px 28px 28px" }}>
       <div style={{ fontSize: 13, opacity: 0.6 }}>{scene.room}{scene.sheet ? ` · ${scene.sheet}` : ""}</div>
-      <div key={String(over)} style={{ ...S.big, ...S.fade(0), flex: 1, display: "flex", alignItems: "center" }}>{text}</div>
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+        {scene.art && <Art kind={scene.art} light={over} />}
+        <div key={String(over)} style={{ ...S.big, ...S.fade(scene.art ? 2 : 0) }}>{text}</div>
+      </div>
       {!over && <p style={{ fontSize: 14, opacity: 0.55, textAlign: "center", margin: "0 0 18px" }}>휴대폰은 내려두세요 · 시간이 되면 알려드릴게요</p>}
       <div style={{ textAlign: "center", fontSize: over ? 20 : 15, fontWeight: 700, opacity: over ? 1 : 0.5, fontVariantNumeric: "tabular-nums" }}>{over ? "시간이 됐어요" : mmss(left)}</div>
       <Bar v={1 - Math.max(0, left) / total} dark={!over} />
@@ -413,7 +417,26 @@ function TimerDo({ scene, run, sec, onNext }: { scene: Scene; run: Run; sec: num
   );
 }
 
-function Photo({ run, file, onNext }: { run: Run; file: string; onNext: () => void }) {
+// 마주 보는 두 사람 — 벽화처럼 단순한 선 (천천히 떠오른다)
+function Art({ kind, light }: { kind: "gaze" | "draw"; light?: boolean }) {
+  const c = light ? "var(--primary)" : "var(--ochre-hi)";
+  return (
+    <svg viewBox="0 0 240 130" style={{ width: "72%", maxWidth: 300, margin: "0 0 28px", animation: "studioFade 3s ease .4s both", opacity: 0.9 }} fill="none" stroke={c} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="62" cy="46" r="20" />
+      <path d="M80 44 q6 3 1 7" />
+      <path d="M30 128 q4 -44 32 -50 q24 4 30 34" />
+      <circle cx="178" cy="46" r="20" />
+      <path d="M160 44 q-6 3 -1 7" />
+      <path d="M210 128 q-4 -44 -32 -50 q-24 4 -30 34" />
+      {kind === "gaze"
+        ? <path d="M96 40 q24 -12 48 0" strokeDasharray="3 6" />
+        : <><path d="M104 104 h32" /><path d="M120 86 l8 14" /></>}
+      <path d="M100 116 h40" opacity=".5" />
+    </svg>
+  );
+}
+
+function Photo({ run, file, cam, onNext }: { run: Run; file: string; cam?: "user" | "environment"; onNext: () => void }) {
   const [img, setImg] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -427,7 +450,7 @@ function Photo({ run, file, onNext }: { run: Run; file: string; onNext: () => vo
     <div style={S.fade(2)}>
       <label style={{ ...S.card, display: "block", textAlign: "center", cursor: "pointer", padding: img ? 8 : 40 }}>
         {img ? <img src={url} alt="" style={{ width: "100%", borderRadius: 10, display: "block" }} /> : <span style={{ fontSize: 18, fontWeight: 700 }}>사진 찍기</span>}
-        <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0] || null; setImg(f); if (f) setUrl(URL.createObjectURL(f)); }} />
+        <input type="file" accept="image/*" capture={cam || "environment"} hidden onChange={(e) => { const f = e.target.files?.[0] || null; setImg(f); if (f) setUrl(URL.createObjectURL(f)); }} />
       </label>
       {err && <p style={S.err}>{err}</p>}
       {img && <button style={S.btn} disabled={busy} onClick={upload}>{busy ? "저장하는 중…" : "이 사진으로 남길게요"}</button>}
@@ -446,6 +469,7 @@ function Talk({ scene, run, limit, onNext }: { scene: Scene; run: Run; limit: nu
   const touch = useRef(0);
   const qs = (scene.qs || []).map((q) => fill(q, run.setup));
   const go = (d: number) => setQi((i) => Math.min(qs.length - 1, Math.max(0, i + d)));
+  useEffect(() => { if (scene.doSay) say(scene.doSay.map((x) => fill(x, run.setup))); }, []);
 
   async function begin() {
     setErr("");
@@ -479,7 +503,7 @@ function Talk({ scene, run, limit, onNext }: { scene: Scene; run: Run; limit: nu
         </div>
       ) : (
         <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "20px 0" }}>
-          <div style={{ ...S.big, ...S.fade(0) }}>{dark ? (qs.length ? `${scene.sheet || "기록지"}의 질문을\n하나씩 읽어드리세요` : fill(scene.title, run.setup)) : fill(scene.title, run.setup)}</div>
+          <div style={{ ...S.big, ...S.fade(0) }}>{qs.length ? `${scene.sheet || "질문지"}의 질문을\n하나씩 읽어드리세요` : fill(scene.title, run.setup)}</div>
           {dark && <p style={{ fontSize: 15, opacity: 0.6, marginTop: 16 }}>휴대폰은 내려두고, 서로를 보면서요</p>}
         </div>
       )}
@@ -508,7 +532,7 @@ function Talk({ scene, run, limit, onNext }: { scene: Scene; run: Run; limit: nu
 
 function Interview({ scene, run, factor, budget, onNext }: { scene: Scene; run: Run; factor: number; budget: number; onNext: () => void }) {
   const all = scene.vqs || [];
-    const list = factor < 0.8 || budget < 15 * 60 ? all.filter((_, i) => i >= all.length - 2) : all; // 늦으면 깊은 두 질문만
+    const list = factor < 0.8 || budget < 15 * 60 ? all.slice(0, 4) : all; // 늦으면 네 질문까지만
   const r = useRec();
   const [qi, setQi] = useState(0);
   const [ready, setReady] = useState(false); // 질문마다 '휴대폰 넘기기' 안내를 먼저 보여준다
@@ -521,14 +545,16 @@ function Interview({ scene, run, factor, budget, onNext }: { scene: Scene; run: 
   const { parent: P, kid: K } = run.setup;
   const item = list[qi];
   const q = fill(item.q, run.setup);
-  const who = item.who === "P" ? `${P}가 답해요` : `${K}이 답해요`;
-  const hold = item.who === "P" ? `휴대폰은 ${K}이 들어주세요` : `휴대폰은 ${P}가 들어주세요`;
+  const asker = item.who === "P" ? `${K}이` : `${P}가`;
+  const answerer = item.who === "P" ? `${P}가` : `${K}이`;
+  const who = `${asker} 묻고 · ${answerer} 답해요`;
+  const hold = `휴대폰은 ${asker} 들고, 질문을 소리 내어 읽어주세요`;
   const last = qi === list.length - 1;
 
   useEffect(() => {
     setReady(false);
     setFacing("environment");
-    if (qi > 0) say([`이번엔, ${who.replace(" 답해요", "")} 답할 차례예요.`]);
+    if (qi > 0) say([`이번엔, ${answerer} 답할 차례예요.`, `휴대폰을, ${asker} 들어주세요.`]);
   }, [qi]);
   const go = () => (last ? onNext() : setQi(qi + 1));
   const n = `interview-${all.indexOf(item) + 1}`;
@@ -549,7 +575,7 @@ function Interview({ scene, run, factor, budget, onNext }: { scene: Scene; run: 
     return (
       <div style={{ minHeight: "70vh", display: "flex", flexDirection: "column", justifyContent: "center", textAlign: "center" }}>
         <div style={{ fontSize: 14, color: "var(--muted)", fontWeight: 600 }}>인터뷰 {qi + 1} / {list.length}</div>
-        <div key={qi} style={{ ...S.big, textAlign: "center", margin: "18px 0 10px", ...S.fade(0) }}>{who.replace(" 답해요", "")}<br />답할 차례예요</div>
+        <div key={qi} style={{ ...S.big, textAlign: "center", margin: "18px 0 10px", ...S.fade(0) }}>이번엔<br />{answerer} 답할 차례예요</div>
         <p style={{ ...S.p, ...S.fade(1) }}>{hold}</p>
         <button style={{ ...S.btn, ...S.fade(2) }} onClick={() => { hush(); setReady(true); }}>준비됐어요</button>
       </div>
@@ -562,12 +588,12 @@ function Interview({ scene, run, factor, budget, onNext }: { scene: Scene; run: 
         {/* 프레임: 화면에만 얹는다 (저장되는 영상은 원본) */}
         <div style={{ position: "absolute", inset: 0, padding: 18, display: "flex", flexDirection: "column", justifyContent: "space-between", color: "#FBF5EE", background: "linear-gradient(180deg, rgba(0,0,0,.45), transparent 28%, transparent 50%, rgba(0,0,0,.65))" }}>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, letterSpacing: ".08em" }}>
-            <span>우리집 레코드 · VOL.0</span><span>{qi + 1} / {list.length}</span>
+            <span>우리집 레코드 · {THEME.no}</span><span>{qi + 1} / {list.length}</span>
           </div>
           <div>
             <div style={{ display: "inline-block", fontSize: 13, fontWeight: 700, background: "var(--primary)", padding: "4px 10px", borderRadius: 999, marginBottom: 10 }}>{who}</div>
             <div style={{ fontFamily: "var(--serif)", fontSize: 23, lineHeight: 1.5, fontWeight: 600, whiteSpace: "pre-line" }}>{q}</div>
-            {r.on && <div style={{ marginTop: 10, fontSize: 14, display: "flex", alignItems: "center", gap: 6 }}><span style={S.dot} /> {mmss(STUDIO.clipSec - r.sec)}</div>}
+            <div style={{ marginTop: 10, fontSize: 13, opacity: 0.8 }}>{r.on ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={S.dot} /> {mmss(STUDIO.clipSec - r.sec)} · 서두르지 않아도 괜찮아요</span> : "질문을 소리 내어 읽고, 녹화를 시작하세요"}</div>
           </div>
         </div>
       </div>
@@ -625,7 +651,7 @@ function Cover({ run, onNext }: { run: Run; onNext: () => void }) {
     g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(0, 0, W, 120);
     g.fillStyle = "#FBF5EE"; g.font = "600 40px Pretendard, sans-serif"; g.textBaseline = "middle";
     g.fillText("우리집 레코드", 56, 62);
-    g.textAlign = "right"; g.fillText("VOL.0", W - 56, 62);
+    g.textAlign = "right"; g.fillText(THEME.no, W - 56, 62);
     g.textAlign = "left"; g.textBaseline = "alphabetic";
     g.font = '600 104px "MaruBuri", serif'; g.fillText(title, 56, H - 150);
     g.font = "400 36px Pretendard, sans-serif"; g.fillStyle = "#E2A37A"; g.fillText(`${date} · STUDIO HAP`, 60, H - 80);
@@ -646,7 +672,7 @@ function Cover({ run, onNext }: { run: Run; onNext: () => void }) {
           <>
             <video ref={vid} autoPlay playsInline muted style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scaleX(-1)" }} />
             <div style={{ position: "absolute", inset: 0, color: "#FBF5EE", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 18, background: "linear-gradient(180deg, rgba(0,0,0,.35), transparent 20%, transparent 60%, rgba(0,0,0,.55))" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 600 }}><span>우리집 레코드</span><span>VOL.0</span></div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 600 }}><span>우리집 레코드</span><span>{THEME.no}</span></div>
               <div>
                 <div style={{ fontFamily: "var(--serif)", fontSize: 36, fontWeight: 600 }}>{title}</div>
                 <div style={{ fontSize: 13, color: "var(--ochre-hi)", marginTop: 4 }}>{date} · STUDIO HAP</div>
@@ -662,7 +688,12 @@ function Cover({ run, onNext }: { run: Run; onNext: () => void }) {
           <button style={S.btn} disabled={busy} onClick={save}>{busy ? "저장하는 중…" : "이걸 표지로 할게요"}</button>
           <button style={S.ghost} onClick={() => { setShot(null); setTimeout(open, 50); }}>다시 찍기</button>
         </>
-      ) : <button style={S.btn} disabled={count > 0} onClick={countdown}>{count > 0 ? "곧 찍혀요" : "5초 뒤 찍기"}</button>}
+      ) : (
+        <>
+          <p style={{ fontSize: 17, fontWeight: 700, textAlign: "center", margin: "0 0 12px" }}>휴대폰을 거치대에 세우고 버튼을 누르면<br />5초 뒤에 찍혀요</p>
+          <button style={S.btn} disabled={count > 0} onClick={countdown}>{count > 0 ? "곧 찍혀요" : "5초 뒤 찍기"}</button>
+        </>
+      )}
     </div>
   );
 }
@@ -700,23 +731,23 @@ function Review({ run, onNext }: { run: Run; onNext: () => void }) {
         </div>
         <div style={S.label}>{run.setup.kid}의 한 줄</div>
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder={`오늘 ${P}와 어떤 시간이었나요?`} style={{ ...S.input, resize: "none" }} />
-        <div style={{ ...S.label, marginTop: 16 }}>{P}의 한마디 (10초)</div>
+        <div style={{ ...S.label, marginTop: 16 }}>{P}의 한마디</div>
         {r.on ? (
-          <button style={S.recBtn} onClick={r.stop}><span style={S.dot} /> 듣고 있어요 · {10 - r.sec}초</button>
+          <button style={S.recBtn} onClick={r.stop}><span style={S.dot} /> 듣고 있어요 · 다 했으면 누르기</button>
         ) : voice ? (
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <audio src={URL.createObjectURL(voice)} controls style={{ flex: 1, height: 40 }} />
             <button style={S.mini} onClick={() => setVoice(null)}>다시</button>
           </div>
         ) : (
-          <button style={S.recBtn} onClick={() => r.start(false, "user", 10, (b) => setVoice(b)).catch(() => {})}><span style={{ ...S.dot, animation: "none" }} /> "{P}, 오늘 어떠셨어요?" 녹음</button>
+          <button style={S.recBtn} onClick={() => r.start(false, "user", 20, (b) => setVoice(b)).catch(() => {})}><span style={{ ...S.dot, animation: "none" }} /> "{P}, 오늘 어떠셨어요?" 녹음</button>
         )}
         <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, color: "var(--muted)", marginTop: 14, lineHeight: 1.5 }}>
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ marginTop: 3 }} />
           후기와 표지 사진을 STUDIO HAP 소개에 써도 괜찮아요
         </label>
       </div>
-      <button style={S.btn} disabled={busy || (!stars && !text && !voice)} onClick={() => finish(false)}>{busy ? "0호를 여는 중…" : "남기고 0호 열기"}</button>
+      <button style={S.btn} disabled={busy || (!stars && !text && !voice)} onClick={() => finish(false)}>{busy ? "기록을 여는 중…" : "남기고 오늘의 기록 열기"}</button>
       <button style={{ ...S.ghost, border: "none", color: "var(--muted)" }} disabled={busy} onClick={() => finish(true)}>건너뛰기</button>
     </div>
   );
@@ -729,22 +760,22 @@ function Done({ run, onReset }: { run: Run; onReset: () => void }) {
   useEffect(() => { stopAmbient(6); say(["오늘 함께해주셔서, 고마워요.", "링크를 꼭, 저장해두세요."]); try { setReviewed(localStorage.getItem("studio-reviewed") === run.sid); } catch {} }, []);
   async function share() {
     try {
-      if (navigator.share) await navigator.share({ title: "우리집 레코드 0호", text: `오늘 ${run.setup.parent}와 남긴 기록 (${STUDIO.keepHours}시간 동안만 열려요)`, url });
+      if (navigator.share) await navigator.share({ title: `우리집 레코드 · ${THEME.name}`, text: `오늘 ${run.setup.parent}와 남긴 기록 (${STUDIO.keepHours}시간 동안만 열려요)`, url });
       else { await navigator.clipboard.writeText(url); setCopied(true); }
     } catch {}
   }
   return (
     <div style={S.page}>
       <div style={{ ...S.fade(0), marginTop: 40, textAlign: "center" }}>
-        <div style={S.eyebrow}>VOL.0 완성</div>
-        <h1 style={S.h1}>오늘의 0호가<br />만들어졌어요</h1>
-        <p style={S.p}>처음 들어온 순간부터 마지막 표지까지<br />한 권의 기록으로 엮어뒀어요.</p>
+        <div style={S.eyebrow}>{THEME.no} · {THEME.name}</div>
+        <h1 style={S.h1}>오늘의 기록이<br />완성됐어요</h1>
+        <p style={S.p}>문 앞에서 찍은 첫 장부터 마지막 표지까지<br />한 편의 기록으로 엮어뒀어요.</p>
       </div>
       <div style={{ ...S.card, ...S.fade(1), textAlign: "center", background: "var(--rose-tint)", border: "none" }}>
         <b>{STUDIO.keepHours}시간이 지나면 사라져요</b>
         <p style={{ ...S.small, margin: "6px 0 0", color: "var(--rose-ink)" }}>지금 링크를 나에게 보내두세요</p>
       </div>
-      <a href={`/studio/r/${run.sid}`} style={{ ...S.btn, display: "block", textAlign: "center", textDecoration: "none" }}>0호 열어보기</a>
+      <a href={`/studio/r/${run.sid}`} style={{ ...S.btn, display: "block", textAlign: "center", textDecoration: "none" }}>오늘의 기록 열어보기</a>
       <button style={S.ghost} onClick={share}>{copied ? "링크를 복사했어요" : "링크를 카톡으로 나에게 보내기"}</button>
       {reviewed && STUDIO.naverReview && <a href={STUDIO.naverReview} target="_blank" rel="noreferrer" style={{ ...S.ghost, display: "block", textAlign: "center", textDecoration: "none" }}>네이버에도 후기 남겨주기</a>}
       <button style={{ ...S.ghost, marginTop: 40, fontSize: 13, border: "none", color: "var(--muted)" }} onClick={() => { if (confirm("이 기기에서 처음 화면으로 돌아갈까요? (기록은 링크로 계속 볼 수 있어요)")) onReset(); }}>처음 화면으로</button>
@@ -767,7 +798,7 @@ const S = {
   h2: { fontFamily: "var(--serif)", fontSize: 26, lineHeight: 1.4, fontWeight: 600, margin: "10px 0 12px" } as React.CSSProperties,
   big: { fontFamily: "var(--serif)", fontSize: 28, lineHeight: 1.55, fontWeight: 600, whiteSpace: "pre-line", letterSpacing: "-.01em" } as React.CSSProperties,
   p: { fontSize: 16, lineHeight: 1.75, color: "var(--muted)", margin: "0 0 22px" } as React.CSSProperties,
-  line: { fontSize: 16, lineHeight: 1.75, margin: "0 0 2px", color: "var(--muted)" } as React.CSSProperties,
+  line: { fontSize: 17, lineHeight: 1.75, margin: "0 0 2px", color: "var(--ink)", opacity: 0.8 } as React.CSSProperties,
   card: { background: "var(--card)", border: "1px solid var(--line)", borderRadius: 16, padding: 20, marginBottom: 14 } as React.CSSProperties,
   label: { fontSize: 14, fontWeight: 700, marginBottom: 8 } as React.CSSProperties,
   row: { display: "flex", gap: 10 } as React.CSSProperties,
