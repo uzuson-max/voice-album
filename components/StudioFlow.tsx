@@ -3,7 +3,7 @@
 // 예약 문자 링크(/studio?c=입장코드)로 열고, 이 화면이 진행자 목소리·장소 이동·시간·녹음·녹화를 모두 맡는다
 import { useEffect, useRef, useState } from "react";
 import { browserClient } from "@/lib/supabaseBrowser";
-import { SCENES, SCENES_COUPLE, STUDIO, PROMISES, recordName, shortRecord, coverTitle, seasonLabel, jo, fill, pace, scaled, shouldCut, type Setup, type Scene, type Mode } from "@/lib/studio";
+import { SCENES, SCENES_COUPLE, STUDIO, recordName, shortRecord, coverTitle, seasonLabel, jo, fill, pace, scaled, shouldCut, type Setup, type Scene, type Mode } from "@/lib/studio";
 import { startAmbient, duckAmbient, resumeAmbient, quietAmbient, stopAmbient, toggleMute } from "@/lib/ambient";
 
 let KEY = "studio-run";
@@ -270,11 +270,20 @@ function Welcome({ mode, onStart }: { mode: Mode; onStart: (r: Run) => void }) {
 }
 
 // 입장: 어두운 화면 + 시작음 + 진행자 인사 + 오늘의 약속 (약속은 한 줄씩 천천히)
+// 입장: 진행자 인사 → 휴대폰을 든 사람이 상대의 이름을 부르며 오늘의 약속을 직접 읽어준다
 function Intro({ run, onNext }: { run: Run; onNext: () => void }) {
   const sc = SC[run.idx];
+  const { parent: P, kid: K, mode } = run.setup;
+  const couple = mode === "couple";
+  const reader = couple ? P : K;          // 휴대폰을 든 사람 (신청한 사람)
+  const listener = couple ? K : P;
+  const call = couple ? jo(listener, "아") : listener; // "소연아" / "엄마"
   useEffect(() => {
     alarmSoft();
-    const t = setTimeout(() => say([...(sc.say || []).map((x) => fill(x, run.setup)), ...PROMISES], 1300), 1200);
+    const guide = couple
+      ? [`휴대폰을 든 ${jo(reader, "이")}, ${listener}의 이름을 부르며`, "오늘의 약속을, 소리 내어 읽어주세요."]
+      : [`휴대폰을 든 ${jo(reader, "이")}, ${P}께`, "오늘의 약속을, 소리 내어 읽어드려요."];
+    const t = setTimeout(() => say([...(sc.say || []).map((x) => fill(x, run.setup)), ...guide], 1100), 1200);
     (SC[run.idx + 1]?.say || []).forEach((x) => ttsUrl(fill(x, run.setup)));
     return () => clearTimeout(t);
   }, []);
@@ -283,12 +292,13 @@ function Intro({ run, onNext }: { run: Run; onNext: () => void }) {
       <div style={{ ...S.eyebrow, color: "var(--ochre-hi)", ...S.fade(0) }}>{seasonLabel()}</div>
       <h1 style={{ ...S.h1, color: "#FBF5EE", fontSize: 34, ...S.fade(1) }}>{recordName(run.setup)}</h1>
       <div style={{ margin: "22px 0 44px" }}>
-        <div style={{ fontSize: 14, opacity: 0.7, marginBottom: 14, ...S.fade(3) }}>오늘의 약속</div>
+        <div style={{ fontSize: 14, opacity: 0.7, marginBottom: 14, ...S.fade(3) }}>오늘의 약속 · {jo(reader, "이")} 소리 내어 읽어주세요</div>
+        <div style={{ fontFamily: "var(--serif)", fontSize: 24, fontWeight: 600, color: "var(--ochre-hi)", padding: "8px 0", ...S.fade(5) }}>{call},</div>
         {sc.lines.map((l, i) => (
-          <div key={l} style={{ fontFamily: "var(--serif)", fontSize: 22, fontWeight: 600, lineHeight: 1.5, padding: "12px 0", borderTop: "1px solid rgba(255,255,255,.15)", ...S.fade(6 + i * 2.6) }}>{l}</div>
+          <div key={l} style={{ fontFamily: "var(--serif)", fontSize: 22, fontWeight: 600, lineHeight: 1.5, padding: "12px 0", borderTop: "1px solid rgba(255,255,255,.15)", ...S.fade(6 + i * 1.2) }}>{l}</div>
         ))}
       </div>
-      <button style={{ ...S.btn, ...S.fade(14) }} onClick={() => { hush(); startAmbient(); onNext(); }}>약속할게요</button>
+      <button style={{ ...S.btn, ...S.fade(10) }} onClick={() => { hush(); startAmbient(); onNext(); }}>약속할게요</button>
     </div>
   );
 }
@@ -383,7 +393,8 @@ function SceneView({ scene, run, onNext }: { scene: Scene; run: Run; onNext: (p?
         {scene.lines.map(f).filter(Boolean).map((l, i) => <p key={i} style={{ ...S.line, ...S.fade(i + 1) }}>{l}</p>)}
       </div>
       {hasDo && <button style={{ ...S.btn, ...S.fade(3) }} onClick={() => { hush(); setPhase("do"); }}>{scene.kind === "timer" ? "시작할게요" : scene.kind === "video" ? "자리 잡았어요" : "녹음 준비할게요"}</button>}
-      {(scene.kind === "photo" || scene.kind === "door") && <Photo run={run} file={scene.file!} cam={scene.cam} onNext={done} />}
+      {scene.kind === "photo" && <Photo run={run} file={scene.file!} cam={scene.cam} onNext={done} />}
+      {scene.kind === "door" && <Cover run={run} door onNext={done} />}
       {scene.kind === "cover" && <Cover run={run} onNext={done} />}
       {scene.kind === "review" && <Review run={run} onNext={done} />}
     </>
@@ -396,7 +407,7 @@ function Place({ src, room }: { src: string; room: string }) {
   return (
     <div style={{ borderRadius: 18, overflow: "hidden", aspectRatio: "4 / 5", maxHeight: "52vh", width: "100%", marginBottom: 18, background: "linear-gradient(135deg, var(--ochre-tint), var(--rose-tint))", display: "grid", placeItems: "center", ...S.fade(0) }}>
       {bad ? <span style={{ fontFamily: "var(--serif)", fontSize: 22, color: "var(--accent)" }}>{room}</span>
-        : <img src={`/studio/${src}`} alt={room} onError={() => setBad(true)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
+        : <img src={`/studio/${src}`} alt={room} onError={() => setBad(true)} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center bottom" }} />}
     </div>
   );
 }
@@ -635,14 +646,16 @@ function Interview({ scene, run, factor, budget, onNext }: { scene: Scene; run: 
   );
 }
 
-function Cover({ run, onNext }: { run: Run; onNext: () => void }) {
+// 표지 / 문 앞 첫 장 — 프레임을 얹어 찍고, 프레임까지 합쳐 저장한다
+function Cover({ run, door, onNext }: { run: Run; door?: boolean; onNext: () => void }) {
+  const sec = door ? 3 : 5;
   const vid = useRef<HTMLVideoElement>(null);
   const st = useRef<MediaStream | null>(null);
   const [count, setCount] = useState(0);
   const [shot, setShot] = useState<{ blob: Blob; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const title = coverTitle(run.setup);
+  const title = door ? `${shortRecord(run.setup)}의 시작` : coverTitle(run.setup);
   const date = new Date().toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric" });
 
   async function open() {
@@ -656,7 +669,7 @@ function Cover({ run, onNext }: { run: Run; onNext: () => void }) {
 
   function countdown() {
     hush(); unlockSound();
-    let n = 5; setCount(n);
+    let n = sec; setCount(n);
     const t = setInterval(() => { n -= 1; setCount(n); if (n <= 0) { clearInterval(t); take(); } }, 1000);
   }
   async function take() {
@@ -675,7 +688,7 @@ function Cover({ run, onNext }: { run: Run; onNext: () => void }) {
     g.fillText("우리집 레코드", 56, 62);
     g.textAlign = "right"; g.fillText(seasonLabel(), W - 56, 62);
     g.textAlign = "left"; g.textBaseline = "alphabetic";
-    g.font = '600 104px "MaruBuri", serif'; g.fillText(title, 56, H - 150);
+    g.font = `600 ${door ? 88 : 104}px "MaruBuri", serif`; g.fillText(title, 56, H - 150);
     g.font = "400 36px Pretendard, sans-serif"; g.fillStyle = "#E2A37A"; g.fillText(`${shortRecord(run.setup)} · ${date} · STUDIO HAP`, 60, H - 80);
     c.toBlob((b) => b && setShot({ blob: b, url: URL.createObjectURL(b) }), "image/jpeg", 0.9);
     alarmSoft();
@@ -683,7 +696,7 @@ function Cover({ run, onNext }: { run: Run; onNext: () => void }) {
   async function save() {
     if (!shot) return;
     setBusy(true); setErr("");
-    try { await put(run, "cover", shot.blob); st.current?.getTracks().forEach((t) => t.stop()); onNext(); }
+    try { await put(run, door ? "door" : "cover", shot.blob); st.current?.getTracks().forEach((t) => t.stop()); onNext(); }
     catch (e: any) { setErr(e.message); setBusy(false); }
   }
 
@@ -696,7 +709,7 @@ function Cover({ run, onNext }: { run: Run; onNext: () => void }) {
             <div style={{ position: "absolute", inset: 0, color: "#FBF5EE", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 18, background: "linear-gradient(180deg, rgba(0,0,0,.35), transparent 20%, transparent 60%, rgba(0,0,0,.55))" }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 600 }}><span>우리집 레코드</span><span>{seasonLabel()}</span></div>
               <div>
-                <div style={{ fontFamily: "var(--serif)", fontSize: 36, fontWeight: 600 }}>{title}</div>
+                <div style={{ fontFamily: "var(--serif)", fontSize: door ? 30 : 36, fontWeight: 600 }}>{title}</div>
                 <div style={{ fontSize: 13, color: "var(--ochre-hi)", marginTop: 4 }}>{date} · STUDIO HAP</div>
               </div>
             </div>
@@ -707,13 +720,14 @@ function Cover({ run, onNext }: { run: Run; onNext: () => void }) {
       {err && <p style={S.err}>{err}</p>}
       {shot ? (
         <>
-          <button style={S.btn} disabled={busy} onClick={save}>{busy ? "저장하는 중…" : "이걸 표지로 할게요"}</button>
+          <button style={S.btn} disabled={busy} onClick={save}>{busy ? "저장하는 중…" : door ? "이 사진으로 시작할게요" : "이걸 표지로 할게요"}</button>
           <button style={S.ghost} onClick={() => { setShot(null); setTimeout(open, 50); }}>다시 찍기</button>
         </>
       ) : (
         <>
-          <p style={{ fontSize: 17, fontWeight: 700, textAlign: "center", margin: "0 0 12px" }}>휴대폰을 거치대에 세우고 버튼을 누르면<br />5초 뒤에 찍혀요</p>
-          <button style={S.btn} disabled={count > 0} onClick={countdown}>{count > 0 ? "곧 찍혀요" : "5초 뒤 찍기"}</button>
+          <p style={{ fontSize: 17, fontWeight: 700, textAlign: "center", margin: "0 0 12px" }}>{door ? <>문을 배경으로 둘이 나란히 서서<br />버튼을 누르면 3초 뒤에 찍혀요</> : <>휴대폰을 거치대에 세우고 버튼을 누르면<br />5초 뒤에 찍혀요</>}</p>
+          <button style={S.btn} disabled={count > 0} onClick={countdown}>{count > 0 ? "곧 찍혀요" : `${sec}초 뒤 찍기`}</button>
+          {door && <button style={S.ghost} onClick={onNext}>사진 없이 시작하기</button>}
         </>
       )}
     </div>
