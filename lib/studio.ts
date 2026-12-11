@@ -1,11 +1,11 @@
-// 스튜디오 합 오프라인 체험 — 우리집 레코드 THEME 01 〈마주 앉는 날〉
-// 방탈출처럼 테마가 이어진다: THEME 01 마주 앉는 날 → 다음 테마는 추후
+// 스튜디오 합 오프라인 체험 — 우리집 레코드 "우리 가족의 첫 번째 기록 · 2026 겨울"
+// 올 때마다 두 번째·세 번째 기록이 되고, 부제는 방문한 계절(봄·여름·가을·겨울)
 // {P} = 엄마/아빠, {K} = 딸/아들  (조사 주의: "{K}이", "{K}과", "{K}을", "{P}가", "{P}와")
 //
 // 감정 곡선: 열기(안전) → 손으로·바라보기(풀림) → 회상(몰입) → 교환(고조) → 정점(편지를 마주 보고 읽기) → 해소(표지)
 // 진행자 원칙: 장소 이동과 할 일만 짧게 말 거는 톤으로. 활동 중엔 침묵, 배경음만.
 
-export type Setup = { parent: "엄마" | "아빠"; kid: "딸" | "아들"; birth?: number };
+export type Setup = { parent: "엄마" | "아빠"; kid: "딸" | "아들"; birth?: number; visit?: number };
 export type VQ = { who: "P" | "K"; q: string }; // who = 답하는 사람 (묻는 사람이 휴대폰을 들고 읽는다)
 export type Room = "테이블" | "LP 소파" | "블루존" | "책상" | "마무리";
 
@@ -33,7 +33,14 @@ export type Scene = {
   cut?: boolean;
 };
 
-export const THEME = { no: "THEME 01", name: "마주 앉는 날", record: "오늘의 기록" };
+// 몇 번째 기록 · 어느 계절
+const ORD = ["첫 번째", "두 번째", "세 번째", "네 번째", "다섯 번째"];
+export const ordinal = (n = 1) => ORD[Math.min(ORD.length, Math.max(1, n)) - 1];
+const SEASONS = ["겨울", "겨울", "봄", "봄", "봄", "여름", "여름", "여름", "가을", "가을", "가을", "겨울"];
+export const season = (d = new Date()) => SEASONS[d.getMonth()];
+export const seasonLabel = (d = new Date()) => `${d.getFullYear()} ${season(d)}`;
+export const nextSeason = (d = new Date()) => ({ 겨울: "봄", 봄: "여름", 여름: "가을", 가을: "겨울" } as Record<string, string>)[season(d)];
+export const recordName = (s: Setup) => `우리 가족의 ${ordinal(s.visit)} 기록`;
 
 export const STUDIO = {
   price: "10만 원",
@@ -63,7 +70,7 @@ export const QUESTIONS = {
     { who: "K", q: "{P}랑 있었던 일 중에\n제일 처음 기억나는 장면은\n뭐야?" },
     { who: "P", q: "{P}, 나 태어났을 때\n제일 처음 무슨 생각 들었어?" },
     { who: "K", q: "{P}가 해준 것 중에\n지금도 기억에 남는 거\n하나만 말해줄래?" },
-    { who: "P", q: "{P}, 나 키우면서\n제일 행복했던 순간은\n언제야?" },
+    { who: "P", q: "{P}, 살면서\n제일 빛나던 때는 언제였어?\n나 태어나기 전이어도 괜찮아" },
     { who: "K", q: "어른이 되고 나서\n{P} 생각이 제일 많이 났던 때는\n언제야?" },
     { who: "P", q: "{P}가 나한테\n꼭 해주고 싶었던 말이\n있어?" },
   ] as VQ[],
@@ -78,7 +85,7 @@ export const SCENES: Scene[] = [
   {
     id: "intro", room: "테이블", kind: "intro", plan: 60,
     title: "어서 오세요", lines: PROMISES,
-    say: ["어서 오세요.", "오늘은, {K}과 {P}가 마주 앉는 날이에요.", "시작하기 전에, 세 가지만 약속해요."],
+    say: ["어서 오세요.", "오늘은, {K}과 {P}의 {ORD} 기록이에요.", "시작하기 전에, 세 가지만 약속해요."],
   },
   {
     id: "open", room: "테이블", kind: "timer", plan: 150, photo: "table.jpg", sheet: "기록지",
@@ -89,7 +96,7 @@ export const SCENES: Scene[] = [
     after: "다 썼다면\n기록지를 덮어두세요",
   },
   {
-    id: "tea", room: "테이블", kind: "timer", plan: 120, photo: "tea.jpg", fixed: true,
+    id: "tea", room: "테이블", kind: "timer", plan: 120, fixed: true,
     title: "차를 골라요",
     lines: ["{K}이 {P}께 드릴 차를 하나 골라요", "포트에 물을 올려주세요", "물은 뜨거우니 조심하세요"],
     say: ["{K}이, {P}께 드릴 차를 하나 골라주세요.", "포트에 물을 올리고, 자리로 돌아와 앉아주세요."],
@@ -183,7 +190,7 @@ export const SCENES: Scene[] = [
 
 export const era = (s: Setup) => (s.birth ? `${s.parent}가 스무 살이던 ${s.birth + 20}년 무렵의 노래면 좋아요` : "");
 export function fill(t: string, s: Setup) {
-  return t.replace(/\{P\}/g, s.parent).replace(/\{K\}/g, s.kid).replace("{ERA}", era(s));
+  return t.replace(/\{P\}/g, s.parent).replace(/\{K\}/g, s.kid).replace("{ERA}", era(s)).replace("{ORD}", ordinal(s.visit));
 }
 
 // ---- 시간 조절: 늦어지면 뒤를 줄이고, 빨라지면 조금 늘린다 ----

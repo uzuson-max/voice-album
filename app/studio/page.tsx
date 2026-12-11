@@ -1,9 +1,9 @@
 "use client";
-// 스튜디오 합 오프라인 체험 — 우리집 레코드 THEME 01 〈마주 앉는 날〉
+// 스튜디오 합 오프라인 체험 — 우리집 레코드 '우리 가족의 기록' (몇 번째 · 계절)
 // 예약 문자 링크(/studio?c=입장코드)로 열고, 이 화면이 진행자 목소리·장소 이동·시간·녹음·녹화를 모두 맡는다
 import { useEffect, useRef, useState } from "react";
 import { browserClient } from "@/lib/supabaseBrowser";
-import { SCENES, STUDIO, PROMISES, THEME, fill, pace, scaled, shouldCut, type Setup, type Scene } from "@/lib/studio";
+import { SCENES, STUDIO, PROMISES, recordName, seasonLabel, fill, pace, scaled, shouldCut, type Setup, type Scene } from "@/lib/studio";
 import { startAmbient, duckAmbient, resumeAmbient, quietAmbient, stopAmbient, toggleMute } from "@/lib/ambient";
 
 const KEY = "studio-run";
@@ -195,6 +195,7 @@ function Welcome({ onStart }: { onStart: (r: Run) => void }) {
   const [parent, setParent] = useState<Setup["parent"] | null>(null);
   const [kid, setKid] = useState<Setup["kid"] | null>(null);
   const [birth, setBirth] = useState("");
+  const [visit, setVisit] = useState(1);
   const [code, setCode] = useState("");
   const [fromLink, setFromLink] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -209,7 +210,7 @@ function Welcome({ onStart }: { onStart: (r: Run) => void }) {
     if (!parent || !kid) return setErr("누구와 오셨는지 골라주세요");
     unlockSound(); startAmbient(); // 배경음은 시작부터 잔잔하게
     setBusy(true); setErr("");
-    const setup: Setup = { parent, kid, ...(birth ? { birth: Number(birth) } : {}) };
+    const setup: Setup = { parent, kid, visit, ...(birth ? { birth: Number(birth) } : {}) };
     const r: Run = { sid: crypto.randomUUID(), code: code.trim(), setup, idx: 0, t0: Date.now(), log: {} };
     (SCENES[1].say || []).forEach((t) => ttsUrl(fill(t, setup))); // 첫 인사 목소리를 미리 받아둔다
     try { await put(r, "meta", json({ ...setup, at: new Date().toISOString() })); onStart(r); }
@@ -219,8 +220,8 @@ function Welcome({ onStart }: { onStart: (r: Run) => void }) {
   return (
     <div style={S.page}>
       <div style={{ ...S.fade(0), marginTop: 28 }}>
-        <div style={S.eyebrow}>우리집 레코드 · {THEME.no}</div>
-        <h1 style={S.h1}>오늘은<br />〈{THEME.name}〉이에요</h1>
+        <div style={S.eyebrow}>우리집 레코드 · {seasonLabel()}</div>
+        <h1 style={S.h1}>오늘, 우리 가족의<br />기록을 남겨요</h1>
         <p style={S.p}>차를 내려드리고, 서로의 얼굴을 그리고,<br />그 시절 노래를 듣고, 서로에게 묻고,<br />마주 보고 편지를 읽어요.<br />약 50분, 진행자 목소리가 함께해요.</p>
       </div>
       <div style={{ ...S.card, ...S.fade(1) }}>
@@ -228,6 +229,8 @@ function Welcome({ onStart }: { onStart: (r: Run) => void }) {
         <div style={S.row}>{(["엄마", "아빠"] as const).map((v) => <Pick key={v} on={parent === v} onClick={() => setParent(v)}>{v}</Pick>)}</div>
         <div style={{ ...S.label, marginTop: 18 }}>나는</div>
         <div style={S.row}>{(["딸", "아들"] as const).map((v) => <Pick key={v} on={kid === v} onClick={() => setKid(v)}>{v}</Pick>)}</div>
+        <div style={{ ...S.label, marginTop: 18 }}>우리집 레코드, 처음이세요?</div>
+        <div style={S.row}>{[1, 2, 3].map((v) => <Pick key={v} on={visit === v} onClick={() => setVisit(v)}>{v === 1 ? "처음이에요" : v === 2 ? "두 번째" : "세 번째 이상"}</Pick>)}</div>
         <div style={{ ...S.label, marginTop: 18 }}>{parent || "부모님"} 태어나신 해 <span style={{ color: "var(--muted)", fontWeight: 400 }}>(몰라도 괜찮아요)</span></div>
         <select value={birth} onChange={(e) => setBirth(e.target.value)} style={S.input}>
           <option value="">선택 안 함</option>
@@ -258,8 +261,8 @@ function Intro({ run, onNext }: { run: Run; onNext: () => void }) {
   }, []);
   return (
     <div style={{ minHeight: "100vh", background: "var(--charcoal)", color: "#FBF5EE", padding: "60px 28px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
-      <div style={{ ...S.eyebrow, color: "var(--ochre-hi)", ...S.fade(0) }}>{THEME.no} · {THEME.name}</div>
-      <h1 style={{ ...S.h1, color: "#FBF5EE", fontSize: 34, ...S.fade(1) }}>어서 오세요</h1>
+      <div style={{ ...S.eyebrow, color: "var(--ochre-hi)", ...S.fade(0) }}>{seasonLabel()}</div>
+      <h1 style={{ ...S.h1, color: "#FBF5EE", fontSize: 34, ...S.fade(1) }}>{recordName(run.setup)}</h1>
       <div style={{ margin: "22px 0 44px" }}>
         <div style={{ fontSize: 14, opacity: 0.7, marginBottom: 14, ...S.fade(3) }}>오늘의 약속</div>
         {sc.lines.map((l, i) => (
@@ -372,7 +375,7 @@ function SceneView({ scene, run, onNext }: { scene: Scene; run: Run; onNext: (p?
 function Place({ src, room }: { src: string; room: string }) {
   const [bad, setBad] = useState(false);
   return (
-    <div style={{ borderRadius: 18, overflow: "hidden", aspectRatio: "4 / 3", marginBottom: 18, background: "linear-gradient(135deg, var(--ochre-tint), var(--rose-tint))", display: "grid", placeItems: "center", ...S.fade(0) }}>
+    <div style={{ borderRadius: 18, overflow: "hidden", aspectRatio: "4 / 5", maxHeight: "52vh", width: "100%", marginBottom: 18, background: "linear-gradient(135deg, var(--ochre-tint), var(--rose-tint))", display: "grid", placeItems: "center", ...S.fade(0) }}>
       {bad ? <span style={{ fontFamily: "var(--serif)", fontSize: 22, color: "var(--accent)" }}>{room}</span>
         : <img src={`/studio/${src}`} alt={room} onError={() => setBad(true)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
     </div>
@@ -588,7 +591,7 @@ function Interview({ scene, run, factor, budget, onNext }: { scene: Scene; run: 
         {/* 프레임: 화면에만 얹는다 (저장되는 영상은 원본) */}
         <div style={{ position: "absolute", inset: 0, padding: 18, display: "flex", flexDirection: "column", justifyContent: "space-between", color: "#FBF5EE", background: "linear-gradient(180deg, rgba(0,0,0,.45), transparent 28%, transparent 50%, rgba(0,0,0,.65))" }}>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, letterSpacing: ".08em" }}>
-            <span>우리집 레코드 · {THEME.no}</span><span>{qi + 1} / {list.length}</span>
+            <span>우리집 레코드 · {recordName(run.setup).replace("우리 가족의 ", "")}</span><span>{qi + 1} / {list.length}</span>
           </div>
           <div>
             <div style={{ display: "inline-block", fontSize: 13, fontWeight: 700, background: "var(--primary)", padding: "4px 10px", borderRadius: 999, marginBottom: 10 }}>{who}</div>
@@ -651,10 +654,10 @@ function Cover({ run, onNext }: { run: Run; onNext: () => void }) {
     g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(0, 0, W, 120);
     g.fillStyle = "#FBF5EE"; g.font = "600 40px Pretendard, sans-serif"; g.textBaseline = "middle";
     g.fillText("우리집 레코드", 56, 62);
-    g.textAlign = "right"; g.fillText(THEME.no, W - 56, 62);
+    g.textAlign = "right"; g.fillText(seasonLabel(), W - 56, 62);
     g.textAlign = "left"; g.textBaseline = "alphabetic";
     g.font = '600 104px "MaruBuri", serif'; g.fillText(title, 56, H - 150);
-    g.font = "400 36px Pretendard, sans-serif"; g.fillStyle = "#E2A37A"; g.fillText(`${date} · STUDIO HAP`, 60, H - 80);
+    g.font = "400 36px Pretendard, sans-serif"; g.fillStyle = "#E2A37A"; g.fillText(`${recordName(run.setup).replace("우리 가족의 ", "")} · ${date} · STUDIO HAP`, 60, H - 80);
     c.toBlob((b) => b && setShot({ blob: b, url: URL.createObjectURL(b) }), "image/jpeg", 0.9);
     alarmSoft();
   }
@@ -672,7 +675,7 @@ function Cover({ run, onNext }: { run: Run; onNext: () => void }) {
           <>
             <video ref={vid} autoPlay playsInline muted style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scaleX(-1)" }} />
             <div style={{ position: "absolute", inset: 0, color: "#FBF5EE", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 18, background: "linear-gradient(180deg, rgba(0,0,0,.35), transparent 20%, transparent 60%, rgba(0,0,0,.55))" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 600 }}><span>우리집 레코드</span><span>{THEME.no}</span></div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 600 }}><span>우리집 레코드</span><span>{seasonLabel()}</span></div>
               <div>
                 <div style={{ fontFamily: "var(--serif)", fontSize: 36, fontWeight: 600 }}>{title}</div>
                 <div style={{ fontSize: 13, color: "var(--ochre-hi)", marginTop: 4 }}>{date} · STUDIO HAP</div>
@@ -760,15 +763,15 @@ function Done({ run, onReset }: { run: Run; onReset: () => void }) {
   useEffect(() => { stopAmbient(6); say(["오늘 함께해주셔서, 고마워요.", "링크를 꼭, 저장해두세요."]); try { setReviewed(localStorage.getItem("studio-reviewed") === run.sid); } catch {} }, []);
   async function share() {
     try {
-      if (navigator.share) await navigator.share({ title: `우리집 레코드 · ${THEME.name}`, text: `오늘 ${run.setup.parent}와 남긴 기록 (${STUDIO.keepHours}시간 동안만 열려요)`, url });
+      if (navigator.share) await navigator.share({ title: `우리집 레코드 · ${recordName(run.setup)}`, text: `오늘 ${run.setup.parent}와 남긴 기록 (${STUDIO.keepHours}시간 동안만 열려요)`, url });
       else { await navigator.clipboard.writeText(url); setCopied(true); }
     } catch {}
   }
   return (
     <div style={S.page}>
       <div style={{ ...S.fade(0), marginTop: 40, textAlign: "center" }}>
-        <div style={S.eyebrow}>{THEME.no} · {THEME.name}</div>
-        <h1 style={S.h1}>오늘의 기록이<br />완성됐어요</h1>
+        <div style={S.eyebrow}>{seasonLabel()}</div>
+        <h1 style={S.h1}>{recordName(run.setup)}이<br />완성됐어요</h1>
         <p style={S.p}>문 앞에서 찍은 첫 장부터 마지막 표지까지<br />한 편의 기록으로 엮어뒀어요.</p>
       </div>
       <div style={{ ...S.card, ...S.fade(1), textAlign: "center", background: "var(--rose-tint)", border: "none" }}>

@@ -1,7 +1,7 @@
 "use client";
 // 스튜디오 체험 결과 — 그날 하루를 순서대로 엮은 기록 (24시간 동안만 열림)
 import { useEffect, useState } from "react";
-import { STUDIO, THEME } from "@/lib/studio";
+import { STUDIO, recordName, seasonLabel, nextSeason } from "@/lib/studio";
 
 type F = { name: string; mime: string; url: string; download: string };
 
@@ -52,11 +52,11 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
             <img src={cover.url} alt="표지" style={{ width: "100%", borderRadius: 6, display: "block", boxShadow: "0 18px 40px rgba(47,43,40,.25)" }} />
             <a href={cover.download} style={S.dl}>표지 내려받기</a>
           </div>
-        ) : <h1 style={{ ...S.h1, marginTop: 30 }}>{P}와 {K}의 〈{THEME.name}〉</h1>}
+        ) : <h1 style={{ ...S.h1, marginTop: 30 }}>{P}와 {K}의 기록</h1>}
 
         <div style={{ textAlign: "center", margin: "26px 0 0" }}>
-          <div style={S.eyebrow}>우리집 레코드 · {THEME.no}</div>
-          <div style={{ fontFamily: "var(--serif)", fontSize: 24, fontWeight: 600, marginTop: 6 }}>〈{THEME.name}〉</div>
+          <div style={S.eyebrow}>우리집 레코드 · {seasonLabel(start ? new Date(start) : new Date())}</div>
+          <div style={{ fontFamily: "var(--serif)", fontSize: 24, fontWeight: 600, marginTop: 6 }}>{recordName(d.setup)}</div>
         </div>
 
         <Chapter n="01" t={`${day} ${when}`}>{K}과 {P}가 STUDIO HAP의 문을 열었어요.<br />어떤 대답이든 괜찮고, 말이 끝날 때까지 기다려주고,<br />아껴둔 말을 꺼내도 되는 날이었어요.</Chapter>
@@ -82,15 +82,18 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
         <Item f={get("letter")} label="두 사람의 기록지" />
 
         <div style={{ textAlign: "center", margin: "44px 0 10px" }}>
-          <div style={S.eyebrow}>THE END · {THEME.no}</div>
+          <div style={S.eyebrow}>{recordName(d.setup)} · 끝</div>
           <div style={{ fontFamily: "var(--serif)", fontSize: 24, fontWeight: 600, marginTop: 10, lineHeight: 1.5 }}>
             {d.diary?.minutes >= 30 ? <>오늘 {P}와 마주 앉은 시간<br />{d.diary.minutes}분</> : <>오늘, {P}와 마주 앉았어요</>}
           </div>
+          {(() => { const nx = nextSeason(start ? new Date(start) : new Date()); return (
+            <p style={{ ...S.p, marginTop: 14 }}>다음 기록은 {nx}에 만나요{nx === "봄" ? <><br />5월, 어버이날 즈음은 어때요?</> : ""}</p>
+          ); })()}
         </div>
 
         {/* 다음 호 예고 — 월 구독 */}
         <div style={{ background: "var(--charcoal)", color: "#FBF5EE", borderRadius: 18, padding: 24, marginTop: 36 }}>
-          <div style={{ fontSize: 12, letterSpacing: ".14em", color: "var(--ochre-hi)", fontWeight: 700 }}>NEXT · 집에서 이어가기</div>
+          <div style={{ fontSize: 12, letterSpacing: ".14em", color: "var(--ochre-hi)", fontWeight: 700 }}>집에서 이어가기</div>
           <div style={{ fontFamily: "var(--serif)", fontSize: 23, fontWeight: 600, margin: "10px 0 16px", lineHeight: 1.5 }}>오늘 시작한 이야기,<br />집에서도 이어갈 수 있어요</div>
           {[
             [`매주 질문 하나`, `${P}와 나에게 같은 주제의 질문이 가요. 둘 다 답해야 서로의 답이 열려요`],

@@ -1,7 +1,7 @@
 "use client";
 // 인쇄용 — /studio/sheet 를 PC에서 열고 인쇄(A4 3장)
 // 1장 부모님 기록지 · 2장 자녀 기록지 · 3장 질문지(테이블에 한 장)
-import { QUESTIONS, THEME } from "@/lib/studio";
+import { QUESTIONS } from "@/lib/studio";
 
 const g = (t: string) => t.replace(/\{P\}/g, "엄마(아빠)").replace(/\{K\}/g, "딸(아들)").replace(/\n/g, " ");
 const who = [
@@ -34,7 +34,7 @@ export default function Sheet() {
 
       {who.map((w) => (
         <div className="pg" key={w.tag}>
-          <div className="top"><span>우리집 레코드 · {THEME.no} 〈{THEME.name}〉</span><span>{w.tag} 기록지</span></div>
+          <div className="top"><span>우리집 레코드 · 우리 가족의 기록</span><span>{w.tag} 기록지</span></div>
 
           <div className="sec" style={{ marginTop: "4mm" }}>
             <div><span className="no">1</span><b>처음에 쓰는 한 줄</b> <span className="s">· 다 쓰면 접어서 덮어두세요</span></div>
@@ -63,7 +63,7 @@ export default function Sheet() {
 
       {/* 질문지 — 테이블에 한 장 */}
       <div className="pg">
-        <div className="top"><span>우리집 레코드 · {THEME.no} 〈{THEME.name}〉</span><span>질문지</span></div>
+        <div className="top"><span>우리집 레코드 · 우리 가족의 기록</span><span>질문지</span></div>
         <div className="h" style={{ fontSize: "24pt", marginTop: "10mm" }}>오늘의 질문</div>
         <div className="s">휴대폰은 내려두고, 서로를 보면서 하나씩 읽어주세요. 대답이 길어지면 다음 질문은 넘겨도 괜찮아요.</div>
         {[
