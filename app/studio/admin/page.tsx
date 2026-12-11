@@ -30,7 +30,7 @@ export default function StudioAdmin() {
           {rows.map((r) => (
             <div key={r.sid} style={{ border: "1px solid #ddd", borderRadius: 12, padding: 14, marginBottom: 10, background: "#fff" }}>
               <div style={{ fontSize: 13, color: "#777" }}>
-                {r.meta?.at ? new Date(r.meta.at).toLocaleString("ko-KR") : ""} · {r.meta?.kid}과 {r.meta?.parent}{r.minutes != null ? ` · ${r.minutes}분` : " · 진행 중/중단"}
+                {r.meta?.at ? new Date(r.meta.at).toLocaleString("ko-KR") : ""} · {r.meta?.mode === "couple" ? "커플 · " : "가족 · "}{r.meta?.kid} · {r.meta?.parent}{r.minutes != null ? ` · ${r.minutes}분` : " · 진행 중/중단"}
               </div>
               {r.review && (
                 <div style={{ marginTop: 8 }}>
