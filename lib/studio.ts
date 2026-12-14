@@ -9,7 +9,7 @@
 export type Mode = "family" | "couple";
 export type Setup = { mode?: Mode; parent: string; kid: string; birth?: number; visit?: number };
 export type VQ = { who: "P" | "K"; q: string }; // who = 답하는 사람 (묻는 사람이 휴대폰을 들고 읽는다)
-// 커플 영상 편지: who = 남기는 사람(P·K는 혼자, 상대는 미션 카드를 들고 자리를 비움 / both = 둘이 셀피)
+// 커플 영상 편지: who = 남기는 사람(P·K는 혼자, 상대는 입구 쪽에서 기다림 / both = 둘이 셀피)
 // {YOU} = 상대 이름, {YOU|는}처럼 조사도 쓸 수 있다
 export type CQ = { who: "P" | "K" | "both"; q: string; starters?: string[] };
 export type Room = "테이블" | "LP 소파" | "블루존" | "책상" | "마무리";
@@ -310,7 +310,7 @@ export const SCENES_COUPLE: Scene[] = [
   {
     id: "interview", room: "블루존", kind: "video", plan: 720, photo: "bluezone.jpg",
     title: "블루존으로 이동해요",
-    lines: ["이번엔 한 사람씩, 서로 몰래 영상 편지를 남겨요", "휴대폰을 거치대에 세워주세요", "기다리는 사람은 미션 카드를 들고 잠깐 자리를 비워요"],
+    lines: ["이번엔 한 사람씩, 서로 몰래 영상 편지를 남겨요", "휴대폰을 거치대에 세워주세요", "기다리는 사람은 입구 쪽에서 잠깐 기다려요"],
     say: ["이제, 블루존으로 이동할게요.", "이번엔 한 사람씩, 서로 몰래 영상 편지를 남길 거예요.", "휴대폰을, 거치대에 세워주세요."],
     cqs: QUESTIONS_COUPLE.interview,
   },
