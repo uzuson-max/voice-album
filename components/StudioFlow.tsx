@@ -382,7 +382,11 @@ function SceneView({ scene, run, onNext }: { scene: Scene; run: Run; onNext: (p?
   useEffect(() => {
     musicOn = scene.music !== "off";
     if (!musicOn) quietAmbient(2); else resumeAmbient(3);
-    say([...(late ? ["조금 짧게, 가볼게요."] : []), ...(scene.say || []).map(f)]);
+    let alive = true;
+    say([...(late ? ["조금 짧게, 가볼게요."] : []), ...(scene.say || []).map(f)]).then(() => {
+      if (scene.autoStart && alive) setTimeout(() => alive && setPhase("do"), 1200); // 안내가 끝나면 버튼 없이 시작
+    });
+    return () => { alive = false; };
     (SC[run.idx + 1]?.say || []).forEach((t) => ttsUrl(f(t))); // 다음 장면 목소리를 미리 받아둔다
   }, []);
   const done = () => onNext(late ? { lateSaid: true } : {});
@@ -403,7 +407,8 @@ function SceneView({ scene, run, onNext }: { scene: Scene; run: Run; onNext: (p?
       <div style={{ marginBottom: 22 }}>
         {scene.lines.map(f).filter(Boolean).map((l, i) => <p key={i} style={{ ...S.line, ...S.fade(i + 1) }}>{l}</p>)}
       </div>
-      {hasDo && <button style={{ ...S.btn, ...S.fade(3) }} onClick={() => { hush(); setPhase("do"); }}>{scene.kind === "timer" ? "시작할게요" : scene.kind === "video" ? "자리 잡았어요" : "녹음 준비할게요"}</button>}
+      {hasDo && scene.autoStart && <p style={{ ...S.small, ...S.fade(3) }}>안내가 끝나면 바로 시작돼요</p>}
+      {hasDo && !scene.autoStart && <button style={{ ...S.btn, ...S.fade(3) }} onClick={() => { hush(); setPhase("do"); }}>{scene.kind === "timer" ? "시작할게요" : scene.kind === "video" ? "자리 잡았어요" : "녹음 준비할게요"}</button>}
       {scene.kind === "photo" && <Photo run={run} file={scene.file!} cam={scene.cam} onNext={done} />}
       {scene.kind === "door" && <Cover run={run} door onNext={done} />}
       {scene.kind === "cover" && <Cover run={run} onNext={done} />}
@@ -416,7 +421,7 @@ function SceneView({ scene, run, onNext }: { scene: Scene; run: Run; onNext: (p?
 function Place({ src, room }: { src: string; room: string }) {
   const [bad, setBad] = useState(false);
   return (
-    <div style={{ borderRadius: 18, overflow: "hidden", aspectRatio: "4 / 5", maxHeight: "52vh", width: "100%", marginBottom: 18, background: "linear-gradient(135deg, var(--ochre-tint), var(--rose-tint))", display: "grid", placeItems: "center", ...S.fade(0) }}>
+    <div style={{ borderRadius: 18, overflow: "hidden", aspectRatio: "4 / 5", width: "min(100%, calc(52vh * 0.8))", margin: "0 auto 18px", background: "linear-gradient(135deg, var(--ochre-tint), var(--rose-tint))", display: "grid", placeItems: "center", ...S.fade(0) }}>
       {bad ? <span style={{ fontFamily: "var(--serif)", fontSize: 22, color: "var(--accent)" }}>{room}</span>
         : <img src={`/studio/${src}`} alt={room} onError={() => setBad(true)} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center bottom" }} />}
     </div>
@@ -429,14 +434,18 @@ function TimerDo({ scene, run, sec, onNext }: { scene: Scene; run: Run; sec: num
   const [t0] = useState(Date.now());
   const [left, setLeft] = useState(sec);
   const rang = useRef(false);
-  useEffect(() => { if (scene.doSay) say(scene.doSay.map((x) => fill(x, run.setup))); }, []);
+  const gone = useRef(false);
+  useEffect(() => { if (scene.doSay) say(scene.doSay.map((x) => fill(x, run.setup))); return () => { gone.current = true; }; }, []);
   useEffect(() => {
     const t = setInterval(() => {
       const l = total - Math.floor((Date.now() - t0) / 1000);
       setLeft(l);
       if (l <= 0 && !rang.current) {
         rang.current = true; alarmSoft();
-        setTimeout(() => say((scene.afterSay || ["시간이 됐어요.", "이야기가 이어진다면, 조금 더 나눠도 괜찮아요."]).map((x) => fill(x, run.setup))), 1500);
+        setTimeout(async () => {
+          await say((scene.afterSay || ["시간이 됐어요.", "이야기가 이어진다면, 조금 더 나눠도 괜찮아요."]).map((x) => fill(x, run.setup)));
+          if (scene.autoNext && !gone.current) setTimeout(() => { if (!gone.current) onNext(); }, 1500); // 버튼 없이 다음으로
+        }, 1500);
       }
     }, 500);
     return () => clearInterval(t);
@@ -454,7 +463,7 @@ function TimerDo({ scene, run, sec, onNext }: { scene: Scene; run: Run; sec: num
       <div style={{ textAlign: "center", fontSize: over ? 20 : 15, fontWeight: 700, opacity: over ? 1 : 0.5, fontVariantNumeric: "tabular-nums" }}>{over ? "시간이 됐어요" : mmss(left)}</div>
       <Bar v={1 - Math.max(0, left) / total} dark={!over} />
       <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
-        <button style={{ ...S.ghost, flex: 1, marginBottom: 0, color: "inherit", borderColor: over ? "var(--line)" : "rgba(255,255,255,.25)" }} onClick={() => { rang.current = false; setTotal(total + 180); }}>3분 더</button>
+        {!scene.fixed && <button style={{ ...S.ghost, flex: 1, marginBottom: 0, color: "inherit", borderColor: over ? "var(--line)" : "rgba(255,255,255,.25)" }} onClick={() => { rang.current = false; setTotal(total + 180); }}>3분 더</button>}
         <button style={{ ...S.btn, flex: 2, marginBottom: 0 }} onClick={onNext}>{over ? "다음으로" : "다 했어요"}</button>
       </div>
     </div>
@@ -485,19 +494,20 @@ function Photo({ run, file, cam, onNext }: { run: Run; file: string; cam?: "user
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [url, setUrl] = useState("");
-  async function upload() {
-    if (!img) return;
+  // 찍으면 바로 저장하고 다음으로 (버튼 없이). 실패했을 때만 다시 시도 버튼
+  async function upload(f = img) {
+    if (!f) return;
     setBusy(true); setErr("");
-    try { await put(run, file, img); onNext(); } catch (e: any) { setErr(e.message); setBusy(false); }
+    try { await put(run, file, f); setTimeout(onNext, 900); } catch (e: any) { setErr(e.message); setBusy(false); }
   }
   return (
     <div style={S.fade(2)}>
       <label style={{ ...S.card, display: "block", textAlign: "center", cursor: "pointer", padding: img ? 8 : 40 }}>
         {img ? <img src={url} alt="" style={{ width: "100%", borderRadius: 10, display: "block" }} /> : <span style={{ fontSize: 18, fontWeight: 700 }}>사진 찍기</span>}
-        <input type="file" accept="image/*" capture={cam || "environment"} hidden onChange={(e) => { const f = e.target.files?.[0] || null; setImg(f); if (f) setUrl(URL.createObjectURL(f)); }} />
+        <input type="file" accept="image/*" capture={cam || "environment"} hidden onChange={(e) => { const f = e.target.files?.[0] || null; setImg(f); if (f) { setUrl(URL.createObjectURL(f)); upload(f); } }} />
       </label>
       {err && <p style={S.err}>{err}</p>}
-      {img && <button style={S.btn} disabled={busy} onClick={upload}>{busy ? "저장하는 중…" : "이 사진으로 남길게요"}</button>}
+      {img && (busy ? <p style={{ ...S.p, textAlign: "center" }}>저장하는 중…</p> : <button style={S.btn} onClick={() => upload()}>다시 저장하기</button>)}
       <button style={S.ghost} onClick={onNext}>사진 없이 넘어가기</button>
     </div>
   );
@@ -552,7 +562,7 @@ function Talk({ scene, run, limit, onNext }: { scene: Scene; run: Run; limit: nu
               <div style={{ fontSize: 14, opacity: 0.65, marginBottom: 14 }}>노래를 들으며, 둘 다 대답해요</div>
               {qs.map((q, i) => <div key={i} style={{ ...S.big, fontSize: 24, marginBottom: 18, ...S.fade(i) }}>{q}</div>)}
             </>
-          ) : <div style={{ ...S.big, ...S.fade(0) }}>{qs.length ? `${scene.sheet || "질문지"}의 질문을\n하나씩 읽어드리세요` : fill(scene.title, run.setup)}</div>}
+          ) : <div style={{ ...S.big, ...S.fade(0) }}>{qs.length ? (run.setup.mode === "couple" ? `${scene.sheet || "질문지"}의 질문을\n번갈아 읽어요` : `${scene.sheet || "질문지"}의 질문을\n하나씩 읽어드리세요`) : fill(scene.title, run.setup)}</div>}
           {dark && <p style={{ fontSize: 15, opacity: 0.6, marginTop: 16 }}>휴대폰은 내려두고, 서로를 보면서요</p>}
         </div>
       )}
@@ -959,7 +969,7 @@ function Review({ run, onNext }: { run: Run; onNext: () => void }) {
             <button style={S.mini} onClick={() => setVoice(null)}>다시</button>
           </div>
         ) : (
-          <button style={S.recBtn} onClick={() => r.start(false, "user", 20, (b) => setVoice(b)).catch(() => {})}><span style={{ ...S.dot, animation: "none" }} /> "{run.setup.mode === "couple" ? `${P}, 오늘 어땠어?` : `${P}, 오늘 어떠셨어요?`}" 녹음</button>
+          <button style={S.recBtn} onClick={() => r.start(false, "user", 20, (b) => setVoice(b)).catch(() => {})}><span style={{ ...S.dot, animation: "none" }} /> "{run.setup.mode === "couple" ? `${jo(P, "아")}, 오늘 어땠어?` : `${P}, 오늘 어떠셨어요?`}" 녹음</button>
         )}
         <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, color: "var(--muted)", marginTop: 14, lineHeight: 1.5 }}>
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ marginTop: 3 }} />
