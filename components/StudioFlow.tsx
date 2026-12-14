@@ -1,9 +1,9 @@
 "use client";
 // 스튜디오 합 오프라인 체험 — 우리집 레코드 '우리 가족의 기록' (몇 번째 · 계절)
 // 예약 문자 링크(/studio?c=입장코드)로 열고, 이 화면이 진행자 목소리·장소 이동·시간·녹음·녹화를 모두 맡는다
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { browserClient } from "@/lib/supabaseBrowser";
-import { SCENES, SCENES_COUPLE, STUDIO, recordName, shortRecord, coverTitle, seasonLabel, jo, fill, pace, scaled, shouldCut, type Setup, type Scene, type Mode } from "@/lib/studio";
+import { SCENES, SCENES_COUPLE, STUDIO, recordName, shortRecord, coverTitle, seasonLabel, jo, fill, pace, scaled, shouldCut, type Setup, type Scene, type Mode, type CQ } from "@/lib/studio";
 import { startAmbient, duckAmbient, resumeAmbient, quietAmbient, stopAmbient, toggleMute } from "@/lib/ambient";
 
 let KEY = "studio-run";
@@ -380,6 +380,7 @@ function SceneView({ scene, run, onNext }: { scene: Scene; run: Run; onNext: (p?
   if (hasDo && phase === "do") {
     if (scene.kind === "timer") return <TimerDo scene={scene} run={run} sec={scaled(scene, factor)} onNext={done} />;
     if (scene.kind === "audio") return <Talk scene={scene} run={run} limit={scaled(scene, factor)} onNext={done} />;
+    if (scene.kind === "video" && scene.cqs) return <LetterInterview items={scene.cqs} run={run} onNext={done} />;
     if (scene.kind === "video") return <Interview scene={scene} run={run} factor={factor} budget={budget} onNext={done} />;
   }
   return (
@@ -642,6 +643,159 @@ function Interview({ scene, run, factor, budget, onNext }: { scene: Scene; run: 
             </div>
           </>
         )}
+    </div>
+  );
+}
+
+/* ================= 커플: 서로 몰래 남기는 영상 편지 → 둘이 셀피 → 같이 보기 =================
+   휴대폰은 거치대에 세운 채 손으로 넘기지 않는다. 한 사람이 남기는 동안 상대는 미션 카드를 들고 자리를 비운다 */
+const CLIPS: Record<string, Blob> = {}; // 같이 보기용 (새로고침하면 사라지고, 그땐 기록 링크에서 본다)
+
+function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext: () => void }) {
+  const r = useRec();
+  const [qi, setQi] = useState(0);
+  const [step, setStep] = useState<"away" | "rec" | "call" | "watch">("away");
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState("");
+  const vid = useRef<HTMLVideoElement>(null);
+  useEffect(() => { if (vid.current && r.stream) vid.current.srcObject = r.stream; }, [r.stream]);
+
+  const { parent: P, kid: K } = run.setup;
+  const item = items[qi];
+  const solo = item && item.who !== "both";
+  const me = item?.who === "K" ? K : P;
+  const you = item?.who === "K" ? P : K;
+  const mission = items.slice(0, qi + 1).filter((x) => x.who !== "both").length; // 미션 카드 번호
+  const q = item ? item.q.replace(/\{YOU\|([^}]+)\}/g, (_, p) => jo(you, p)).replace(/\{YOU\}/g, you) : "";
+  const n = `interview-${qi + 1}`;
+  const soloKeys = items.map((x, i) => (x.who !== "both" ? `interview-${i + 1}` : "")).filter(Boolean);
+
+  useEffect(() => {
+    if (step === "away") {
+      if (solo) say([`이번엔, ${jo(me, "이")} 남길 차례예요.`, `${jo(you, "은")} 미션 카드 ${mission}번을 들고, 입구 쪽으로 가주세요.`]);
+      else say(["이제, 둘이 나란히 앉아주세요.", "마지막 질문은, 함께 대답할 거예요."]);
+    }
+    if (step === "call") say(["다 남겼어요.", `${jo(you, "을")} 불러주세요.`]);
+    if (step === "watch") { quietAmbient(2); say(["서로 몰래 남긴 영상 편지를, 이제 같이 볼게요."]); }
+  }, [step, qi]);
+
+  function after() {
+    if (solo) setStep("call");
+    else if (qi < items.length - 1) { setQi(qi + 1); setStep("away"); }
+    else setStep("watch");
+  }
+  function nextItem() {
+    if (qi < items.length - 1) { setQi(qi + 1); setStep("away"); }
+    else setStep("watch");
+  }
+
+  async function begin() {
+    setErr("");
+    try {
+      await r.start(true, "user", STUDIO.clipSec, async (blob) => {
+        if (!blob) { setErr("영상이 비어 있어요. 다시 찍어주세요"); return; }
+        setSaving(true);
+        try { CLIPS[n] = blob; await put(run, n, blob); setSaving(false); after(); }
+        catch (e: any) { setErr(e.message); setSaving(false); }
+      });
+    } catch { setErr("카메라와 마이크를 쓸 수 있게 허용해주세요"); }
+  }
+
+  if (step === "watch") return <Watch keys={soloKeys} items={items} run={run} onDone={() => { if (musicOn) resumeAmbient(3); onNext(); }} />;
+
+  const center: React.CSSProperties = { minHeight: "70vh", display: "flex", flexDirection: "column", justifyContent: "center", textAlign: "center" };
+
+  if (step === "away") {
+    return solo ? (
+      <div style={center}>
+        <div style={{ fontSize: 14, color: "var(--muted)", fontWeight: 600 }}>영상 편지 {mission} / {soloKeys.length}</div>
+        <div key={qi} style={{ ...S.big, textAlign: "center", margin: "18px 0 14px", ...S.fade(0) }}>이번엔<br />{jo(me, "이")} 남길 차례예요</div>
+        <div style={{ ...S.card, textAlign: "left", ...S.fade(1) }}>
+          <div style={S.label}>{jo(you, "은")}</div>
+          <p style={{ ...S.line, margin: 0 }}>선반의 <b>미션 카드 {mission}번</b>을 들고 입구 쪽으로 가주세요<br />이어폰을 끼고, 아까 {jo(me, "이")} 들려준 노래를 들어요</p>
+        </div>
+        <button style={{ ...S.btn, ...S.fade(2) }} onClick={() => { hush(); setStep("rec"); }}>{jo(you, "이")} 자리를 비웠어요</button>
+      </div>
+    ) : (
+      <div style={center}>
+        <div style={{ fontSize: 14, color: "var(--muted)", fontWeight: 600 }}>마지막 질문</div>
+        <div style={{ ...S.big, textAlign: "center", margin: "18px 0 10px", ...S.fade(0) }}>이번엔<br />둘이 함께 대답해요</div>
+        <p style={{ ...S.p, ...S.fade(1) }}>거치대 앞에 나란히 앉아주세요</p>
+        <button style={{ ...S.btn, ...S.fade(2) }} onClick={() => { hush(); setStep("rec"); }}>나란히 앉았어요</button>
+      </div>
+    );
+  }
+
+  if (step === "call") {
+    return (
+      <div style={center}>
+        <div style={{ ...S.big, textAlign: "center", margin: "0 0 10px", ...S.fade(0) }}>다 남겼어요</div>
+        <p style={{ ...S.p, ...S.fade(1) }}>{jo(you, "을")} 불러주세요<br />무슨 말을 했는지는, 조금만 더 비밀이에요</p>
+        <button style={{ ...S.btn, ...S.fade(2) }} onClick={() => { hush(); nextItem(); }}>{jo(you, "이")} 돌아왔어요</button>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div style={{ position: "relative", borderRadius: 18, overflow: "hidden", background: "var(--charcoal)", aspectRatio: "3 / 4", marginBottom: 14 }}>
+        {r.on && <video ref={vid} autoPlay playsInline muted style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scaleX(-1)" }} />}
+        <div style={{ position: "absolute", inset: 0, padding: 18, display: "flex", flexDirection: "column", justifyContent: "space-between", color: "#FBF5EE", background: "linear-gradient(180deg, rgba(0,0,0,.5), transparent 30%, transparent 42%, rgba(0,0,0,.7))" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, letterSpacing: ".08em" }}>
+            <span>우리집 레코드 · {shortRecord(run.setup)}</span><span>{solo ? `${me} → ${you}` : `${P} & ${K}`}</span>
+          </div>
+          <div>
+            {solo && <div style={{ fontSize: 13, opacity: 0.85, marginBottom: 10, lineHeight: 1.6 }}>이 영상은 끝날 때까지 {jo(you, "이")} 볼 수 없어요<br />평소엔 못 했던 말, 오늘은 해도 돼요</div>}
+            <div style={{ fontFamily: "var(--serif)", fontSize: 23, lineHeight: 1.5, fontWeight: 600, whiteSpace: "pre-line" }}>{q}</div>
+            {item.starters && (
+              <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 4 }}>
+                {item.starters.map((t) => <span key={t} style={{ fontSize: 14, opacity: 0.85 }}>· {t}</span>)}
+              </div>
+            )}
+            <div style={{ marginTop: 10, fontSize: 13, opacity: 0.8 }}>{r.on ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={S.dot} /> {mmss(STUDIO.clipSec - r.sec)} · 서두르지 않아도 괜찮아요</span> : solo ? `카메라를 보고, ${you}에게 말하듯이` : "둘이 같이 카메라를 보고"}</div>
+          </div>
+        </div>
+      </div>
+      {err && <p style={S.err}>{err}</p>}
+      {r.on ? <button style={S.btn} onClick={r.stop}>다 말했어요</button>
+        : saving ? <p style={{ ...S.p, textAlign: "center" }}>영상을 저장하는 중이에요…</p>
+        : (
+          <>
+            <button style={S.recBtn} onClick={begin}><span style={{ ...S.dot, animation: "none" }} /> 녹화 시작</button>
+            <button style={{ ...S.ghost, border: "none", color: "var(--muted)" }} onClick={after}>이 질문 넘기기</button>
+          </>
+        )}
+    </div>
+  );
+}
+
+function Watch({ keys, items, run, onDone }: { keys: string[]; items: CQ[]; run: Run; onDone: () => void }) {
+  const { parent: P, kid: K } = run.setup;
+  const list = keys.filter((k) => CLIPS[k]);
+  const [i, setI] = useState(0);
+  const [ended, setEnded] = useState(false);
+  const url = useMemo(() => (list[i] ? URL.createObjectURL(CLIPS[list[i]]) : ""), [i, list.length]);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  const who = (k: string) => { const it = items[Number(k.split("-")[1]) - 1]; return it?.who === "K" ? `${K} → ${P}` : `${P} → ${K}`; };
+
+  if (!list.length) {
+    return (
+      <div style={{ minHeight: "60vh", display: "flex", flexDirection: "column", justifyContent: "center", textAlign: "center" }}>
+        <div style={{ ...S.big, textAlign: "center", marginBottom: 10 }}>영상 편지는<br />오늘의 기록에 담겼어요</div>
+        <p style={S.p}>마지막에 받는 기록 링크에서 같이 열어보세요</p>
+        <button style={S.btn} onClick={onDone}>다음으로</button>
+      </div>
+    );
+  }
+  const last = i === list.length - 1;
+  return (
+    <div style={S.fade(0)}>
+      <div style={S.chip}>블루존 · 같이 보기</div>
+      <h2 style={S.h2}>서로 몰래 남긴 영상 편지<br />이제 같이 볼까요</h2>
+      <div style={{ fontSize: 14, fontWeight: 700, color: "var(--accent)", margin: "4px 0 8px" }}>{who(list[i])}</div>
+      <video key={url} src={url} controls autoPlay playsInline onEnded={() => setEnded(true)} onPlay={() => setEnded(false)} style={{ width: "100%", borderRadius: 18, background: "var(--charcoal)", aspectRatio: "3 / 4", objectFit: "cover", marginBottom: 14 }} />
+      {last ? <button style={S.btn} onClick={onDone}>다 봤어요</button>
+        : <button style={{ ...S.btn, opacity: ended ? 1 : 0.85 }} onClick={() => { setI(i + 1); setEnded(false); }}>다음 영상 편지 보기</button>}
     </div>
   );
 }
