@@ -10,8 +10,8 @@ const WHO = {
     { tag: "자녀", you: "엄마 · 아빠", ex: "예) 지금 나에게 엄마는 '든든한 버팀목' 같은 사람" },
   ],
   couple: [
-    { tag: "한 사람", you: "너", ex: "예) 지금 나에게 너는 '든든한 내 편' 같은 사람" },
-    { tag: "또 한 사람", you: "너", ex: "예) 지금 나에게 너는 '매일 보고 싶은 사람' 같은 사람" },
+    { tag: "한 사람", you: "너", ex: "" },
+    { tag: "또 한 사람", you: "너", ex: "" },
   ],
 };
 
@@ -47,8 +47,8 @@ export function SheetView({ mode = "family" }: { mode?: Mode }) {
 
           <div className="sec" style={{ marginTop: "4mm" }}>
             <div><span className="no">1</span><b>처음에 쓰는 한 줄</b> <span className="s">· 다 쓰면 접어서 덮어두세요</span></div>
-            <div className="h">지금 나에게 <span className="circle">{w.you}</span> 는 ______ 같은 사람</div>
-            <div className="s">{w.ex}</div>
+            {couple ? <div className="h">상대를 한 문장으로 설명해주세요</div>
+              : <><div className="h">지금 나에게 <span className="circle">{w.you}</span> 는 ______ 같은 사람</div><div className="s">{w.ex}</div></>}
             <div className="ln" />
           </div>
 
