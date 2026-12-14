@@ -285,18 +285,17 @@ export const SCENES_COUPLE: Scene[] = [
   },
   {
     id: "draw", room: "테이블", kind: "timer", plan: 360, art: "draw", sheet: "기록지",
-    title: "서로의 얼굴을 그려요",
+    title: "서로의 얼굴 그려주기",
     lines: ["기록지 가운데 칸에 서로의 얼굴을 그려요", "매일 보던 얼굴이지만", "오늘은 작은 점 하나까지 천천히"],
     doSay: ["매일 보던 얼굴이지만, 오늘은 작은 점 하나까지.", "천천히 바라보면서, 그려보세요."],
     doing: "작은 점 하나까지\n천천히 바라보며 그리기", after: "차를 따라주고\n그림을 바꿔 보세요",
     afterSay: ["서로에게 차를 따라주고, 그림을 바꿔 볼까요?", "그 차를 왜 골랐는지도, 말해주세요."],
   },
   {
-    id: "hands", room: "테이블", kind: "photo", plan: 60, file: "hands", cam: "environment",
-    title: "찻잔 위로 맞잡은 손", lines: ["찻잔 옆에서 두 손을 포개고", "한 장 찍어주세요"],
-    say: ["찻잔 옆에서, 두 손을 포개볼까요?", "그 손을, 한 장 남겨주세요."],
+    id: "hands", room: "테이블", kind: "photo", plan: 90, file: "drawing", cam: "environment",
+    title: "그림과 손, 한 장", lines: ["두 그림을 나란히 놓고", "그 위에 두 손을 포개서", "한 장 찍어주세요"],
+    say: ["두 그림을 나란히 놓고, 그 위에 두 손을 포개볼까요?", "그대로 한 장 남겨주세요."],
   },
-  { id: "draw-photo", room: "테이블", kind: "photo", plan: 60, file: "drawing", cam: "environment", title: "그림을 남겨요", lines: ["두 그림을 나란히 놓고 한 장 찍어주세요"] },
   {
     id: "talk", room: "테이블", kind: "audio", plan: 360, file: "talk", sheet: "질문지 위",
     title: "처음의 우리", lines: ["녹음을 켜고 휴대폰은 내려두세요", "질문지 위 칸의 질문을 번갈아 읽어요", "둘 다 답해요"],
@@ -321,20 +320,20 @@ export const SCENES_COUPLE: Scene[] = [
   {
     id: "write", room: "책상", kind: "timer", plan: 240, photo: "desk.jpg", sheet: "기록지",
     title: "책상으로 이동해요",
-    lines: ["마주 앉아 덮어두었던 기록지를 다시 열어요", "맨 위에 처음 쓴 한 줄 아래에", "'오늘 새로 알게 된 너'를 적고", "맨 아래 칸에 서로에게 짧은 편지를 써요"],
-    say: ["이제, 책상으로 이동할게요.", "덮어두었던 기록지를 다시 열어주세요.", "처음 쓴 한 줄 아래에 오늘 새로 알게 된 너를 적고, 서로에게 짧은 편지를 써주세요."],
+    lines: ["덮어뒀던 기록지를 다시 열어요", "처음 쓴 한 문장 아래에, 오늘 새로 알게 된 너를 적고", "맨 아래 칸에 짧은 편지를 써요", "아까 골라둔 편지지가 있다면, 거기에 써도 좋아요"],
+    say: ["이제, 책상으로 이동할게요.", "덮어뒀던 기록지를 다시 열어주세요.", "처음 쓴 한 문장 아래에 오늘 새로 알게 된 너를 적고, 짧은 편지를 써주세요."],
     doing: "오늘 새로 알게 된 너\n그리고 짧은 편지", after: "다 썼다면\n다음으로",
   },
   {
     id: "read", room: "책상", kind: "audio", plan: 240, file: "letter-read",
     title: "마주 보고 읽어주세요",
-    lines: ["처음 쓴 한 줄, 오늘 알게 된 것, 그리고 편지까지", "상대의 눈을 보며 소리 내어 읽어주세요", "{K|이} 먼저 읽어요"],
+    lines: ["처음 쓴 한 문장부터 편지까지", "상대 눈을 보면서 소리 내어 읽어줘요", "{K|이} 먼저 읽어요"],
     say: ["이제, 마주 보고 읽어줄 시간이에요."], doSay: ["{K|이}, 먼저 읽어주세요."],
   },
-  { id: "letter-photo", room: "책상", kind: "photo", plan: 60, file: "letter", cam: "environment", title: "기록지를 남겨요", lines: ["두 기록지를 나란히 놓고 한 장 찍어주세요", "기록지는 가져가셔도 좋아요"] },
+  { id: "letter-photo", room: "책상", kind: "photo", plan: 60, file: "letter", cam: "environment", title: "기록지 한 장", lines: ["두 기록지를 나란히 놓고 한 장 찍어주세요", "기록지는 가져가도 돼요"] },
   {
     id: "cover", room: "마무리", kind: "cover", plan: 180, photo: "bluezone.jpg",
-    title: "오늘의 표지를 찍어요", lines: ["휴대폰을 거치대에 세우고", "함께 서주세요"],
+    title: "오늘의 표지 찍기", lines: ["휴대폰을 거치대에 세우고", "둘이 함께 서주세요"],
     say: ["마지막으로, 블루존에서 오늘의 표지를 찍을게요.", "휴대폰을 거치대에 세우고, 이번엔 웃으면서요."],
   },
   {
@@ -359,11 +358,11 @@ export const DIARY: Record<Mode, Chapter[]> = {
   ],
   couple: [
     { t: "{WHEN}", text: "{P|과} {K|이} STUDIO HAP의 문을 열었어요.\n장난은 조금 내려놓고, 오글거려도 예쁜 말을 해주고,\n아껴둔 마음을 다 꺼내기로 한 날이었어요.", files: [{ key: "door", label: "문 앞에서, 첫 장" }] },
-    { t: "서로에게 어울리는 차", text: "상대에게 어울리는 차를 하나씩 골라주고,\n말없이 1분 바라본 뒤\n매일 보던 얼굴을 처음처럼 그렸어요.", files: [{ key: "drawing", label: "서로 그려준 얼굴" }, { key: "hands", label: "찻잔 옆에 포갠 두 손" }] },
+    { t: "서로에게 골라준 차", text: "상대에게 어울리는 차를 하나씩 골라주고,\n말없이 1분 바라본 뒤\n매일 보던 얼굴을 처음처럼 그렸어요.", files: [{ key: "drawing", label: "서로 그려준 얼굴과 포갠 두 손" }] },
     { t: "처음의 우리", text: "처음 만난 날의 첫인상부터\n'이 사람이다' 싶었던 순간까지 되짚었어요.", files: [{ key: "talk", label: "처음의 우리" }] },
     { t: "서로의 노래", text: "지금 서로에게 들려주고 싶은 노래를\n한 곡씩 틀어주었어요.", files: [{ key: "lp", label: "서로의 노래와 이야기" }] },
     { t: "서로에게 남긴 영상 편지", text: "만나고 나서 달라진 나와\n앞으로 되고 싶은 나를 영상으로 남기고,\n1년 뒤의 우리를 함께 그렸어요.", files: [{ key: "interview-", label: "영상 편지", prefix: true }] },
-    { t: "마주 보고 읽은 편지", text: "처음 덮어두었던 한 줄 아래\n오늘 새로 알게 된 너를 덧붙여\n눈을 보며 읽어주었어요.", files: [{ key: "letter-read", label: "서로에게 읽어준 편지" }, { key: "letter", label: "두 사람의 기록지" }] },
+    { t: "마주 보고 읽은 편지", text: "처음 덮어뒀던 한 문장 아래\n오늘 새로 알게 된 너를 덧붙여\n눈을 보며 읽어주었어요.", files: [{ key: "letter-read", label: "서로에게 읽어준 편지" }, { key: "letter", label: "두 사람의 기록지" }] },
   ],
 };
 
