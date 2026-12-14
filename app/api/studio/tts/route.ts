@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 //   STUDIO_TTS_RATE   기본 1.05 (1이 보통 속도)
 //   GOOGLE_TTS_KEY    앱과 같은 키를 쓴다
 const VOICE = () => process.env.STUDIO_TTS_VOICE || "ko-KR-Chirp3-HD-Gacrux";
-const RATE = () => Number(process.env.STUDIO_TTS_RATE || "1.05") || 1.05;
+const RATE = () => Number(process.env.STUDIO_TTS_RATE || "0.95") || 0.95;
 
 export async function POST(req: Request) {
   const { text } = await req.json().catch(() => ({ text: "" }));
