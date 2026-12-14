@@ -70,6 +70,7 @@ export const STUDIO = {
 };
 
 export const PROMISES = ["어떤 대답이든 괜찮아요", "말이 끝날 때까지 기다려주기", "아껴둔 말, 오늘은 꺼내도 돼요"];
+export const PROMISES_COUPLE = ["오늘만큼은 장난은 조금 내려놓기", "오글거려도, 서로에게 예쁜 말 해주기", "아껴둔 말과 마음, 오늘은 다 꺼내기"];
 
 export const QUESTIONS = {
   talk: [
@@ -255,8 +256,8 @@ export const QUESTIONS_COUPLE = {
 export const SCENES_COUPLE: Scene[] = [
   { id: "door", room: "테이블", kind: "door", plan: 60, cam: "user", file: "door", title: "문 앞에서 한 장", lines: ["들어오신 문을 배경으로", "둘이 함께 한 장 남기고 시작해요"] },
   {
-    id: "intro", room: "테이블", kind: "intro", plan: 60, title: "어서 오세요", lines: PROMISES,
-    say: ["어서 오세요.", "오늘은, 두 사람의 {ORD} 기록이에요.", "시작하기 전에, 세 가지만 약속해요."],
+    id: "intro", room: "테이블", kind: "intro", plan: 60, title: "어서 오세요", lines: PROMISES_COUPLE,
+    say: ["어서 오세요.", "오늘은 두 사람의 {ORD} 기록이에요.", "시작하기 전에 세 가지만 약속해요."],
   },
   {
     id: "open", room: "테이블", kind: "timer", plan: 150, photo: "table.jpg", sheet: "기록지",
@@ -354,7 +355,7 @@ export const DIARY: Record<Mode, Chapter[]> = {
     { t: "마주 보고 읽은 편지", text: "처음 덮어두었던 한 줄을 다시 열고,\n오늘 알게 된 {P|를} 덧붙여\n서로의 눈을 보며 읽어주었어요.", files: [{ key: "letter-read", label: "서로에게 읽어준 편지" }, { key: "letter", label: "두 사람의 기록지" }] },
   ],
   couple: [
-    { t: "{WHEN}", text: "{P|과} {K|이} STUDIO HAP의 문을 열었어요.\n어떤 대답이든 괜찮고, 말이 끝날 때까지 기다려주고,\n아껴둔 말을 꺼내도 되는 날이었어요.", files: [{ key: "door", label: "문 앞에서, 첫 장" }] },
+    { t: "{WHEN}", text: "{P|과} {K|이} STUDIO HAP의 문을 열었어요.\n장난은 조금 내려놓고, 오글거려도 예쁜 말을 해주고,\n아껴둔 마음을 다 꺼내기로 한 날이었어요.", files: [{ key: "door", label: "문 앞에서, 첫 장" }] },
     { t: "서로에게 어울리는 차", text: "상대에게 어울리는 차를 하나씩 골라주고,\n말없이 1분 바라본 뒤\n매일 보던 얼굴을 처음처럼 그렸어요.", files: [{ key: "drawing", label: "서로 그려준 얼굴" }, { key: "hands", label: "찻잔 옆에 포갠 두 손" }] },
     { t: "처음의 우리", text: "처음 만난 날의 첫인상부터\n'이 사람이다' 싶었던 순간까지 되짚었어요.", files: [{ key: "talk", label: "처음의 우리" }] },
     { t: "서로의 노래", text: "지금 서로에게 들려주고 싶은 노래를\n한 곡씩 틀어주었어요.", files: [{ key: "lp", label: "서로의 노래와 이야기" }] },
