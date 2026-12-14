@@ -66,7 +66,7 @@ export function SheetView({ mode = "family" }: { mode?: Mode }) {
             <div><span className="no">4</span><b><span className="circle" style={{ fontSize: "10pt" }}>{w.you}</span> 에게, 짧은 편지</b> <span className="s">· 다 쓰면 마주 보고 읽어줘요</span></div>
             {Array.from({ length: 6 }).map((_, i) => <div key={i} className="ln" />)}
           </div>
-          <div className="s" style={{ marginTop: "4mm", display: "flex", justifyContent: "space-between" }}><span>어떤 대답이든 괜찮아요 · 말이 끝날 때까지 기다려주기 · 아껴둔 말, 오늘은 꺼내도 돼요</span><span>STUDIO HAP</span></div>
+          <div className="s" style={{ marginTop: "4mm", display: "flex", justifyContent: "space-between" }}><span>{couple ? "장난은 조금 내려놓기 · 오글거려도 예쁜 말 해주기 · 아껴둔 마음 다 꺼내기" : "어떤 대답이든 괜찮아요 · 말이 끝날 때까지 기다려주기 · 아껴둔 말, 오늘은 꺼내도 돼요"}</span><span>STUDIO HAP</span></div>
         </div>
       ))}
 

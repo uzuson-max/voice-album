@@ -56,8 +56,9 @@ function playOnce(url: string) {
     voiceEl.play().catch(() => done());
   });
 }
-async function say(lines?: string[] | string, gap = 900) {
-  const list = (Array.isArray(lines) ? lines : lines ? [lines] : []).filter(Boolean);
+async function say(lines?: string[] | string, gap = 450) {
+  // 쉼표마다 끊겨 느려지지 않게, 읽을 때는 쉼표를 뺀다
+  const list = (Array.isArray(lines) ? lines : lines ? [lines] : []).filter(Boolean).map((t) => t.replace(/,\s*/g, " "));
   if (!list.length || muted) return;
   const id = ++sayId;
   list.forEach((t) => ttsUrl(t));
@@ -227,7 +228,7 @@ function Welcome({ mode, onStart }: { mode: Mode; onStart: (r: Run) => void }) {
         <div style={S.eyebrow}>우리집 레코드 · {seasonLabel()}</div>
         <h1 style={S.h1}>{couple ? <>오늘, 우리 둘의<br />기록을 남겨요</> : <>오늘, 우리 가족의<br />기록을 남겨요</>}</h1>
         <p style={S.p}>{couple
-          ? <>서로에게 어울리는 차를 고르고, 얼굴을 그리고,<br />서로의 노래를 듣고, 앞으로의 우리를 묻고,<br />마주 보고 편지를 읽어요.<br />약 50분, 진행자 목소리가 함께해요.</>
+          ? <>과거의 우리에 대해 이야기하고,<br />앞으로의 우리에 대해 이야기할 거예요.<br />약 50분, 진행자 목소리와 함께해요.</>
           : <>차를 내려드리고, 서로의 얼굴을 그리고,<br />그 시절 노래를 듣고, 서로에게 묻고,<br />마주 보고 편지를 읽어요.<br />약 50분, 진행자 목소리가 함께해요.</>}</p>
       </div>
       <div style={{ ...S.card, ...S.fade(1) }}>
@@ -281,9 +282,9 @@ function Intro({ run, onNext }: { run: Run; onNext: () => void }) {
   useEffect(() => {
     alarmSoft();
     const guide = couple
-      ? [`휴대폰을 든 ${jo(reader, "이")}, ${listener}의 이름을 부르며`, "오늘의 약속을, 소리 내어 읽어주세요."]
+      ? ["오늘의 약속을 함께 읽어주세요."]
       : [`휴대폰을 든 ${jo(reader, "이")}, ${P}께`, "오늘의 약속을, 소리 내어 읽어드려요."];
-    const t = setTimeout(() => say([...(sc.say || []).map((x) => fill(x, run.setup)), ...guide], 1100), 1200);
+    const t = setTimeout(() => say([...(sc.say || []).map((x) => fill(x, run.setup)), ...guide], couple ? 450 : 1100), couple ? 600 : 1200);
     (SC[run.idx + 1]?.say || []).forEach((x) => ttsUrl(fill(x, run.setup)));
     return () => clearTimeout(t);
   }, []);
@@ -292,13 +293,22 @@ function Intro({ run, onNext }: { run: Run; onNext: () => void }) {
       <div style={{ ...S.eyebrow, color: "var(--ochre-hi)", ...S.fade(0) }}>{seasonLabel()}</div>
       <h1 style={{ ...S.h1, color: "#FBF5EE", fontSize: 34, ...S.fade(1) }}>{recordName(run.setup)}</h1>
       <div style={{ margin: "22px 0 44px" }}>
-        <div style={{ fontSize: 14, opacity: 0.7, marginBottom: 14, ...S.fade(3) }}>오늘의 약속 · {jo(reader, "이")} 소리 내어 읽어주세요</div>
-        <div style={{ fontFamily: "var(--serif)", fontSize: 24, fontWeight: 600, color: "var(--ochre-hi)", padding: "8px 0", ...S.fade(5) }}>{call},</div>
+        {couple ? (
+          <>
+            <div style={{ fontFamily: "var(--serif)", fontSize: 24, fontWeight: 600, color: "var(--ochre-hi)", ...S.fade(2) }}>오늘의 약속</div>
+            <div style={{ fontSize: 14, opacity: 0.7, margin: "6px 0 14px", ...S.fade(2) }}>함께 읽어주세요</div>
+          </>
+        ) : (
+          <>
+            <div style={{ fontSize: 14, opacity: 0.7, marginBottom: 14, ...S.fade(3) }}>오늘의 약속 · {jo(reader, "이")} 소리 내어 읽어주세요</div>
+            <div style={{ fontFamily: "var(--serif)", fontSize: 24, fontWeight: 600, color: "var(--ochre-hi)", padding: "8px 0", ...S.fade(5) }}>{call},</div>
+          </>
+        )}
         {sc.lines.map((l, i) => (
-          <div key={l} style={{ fontFamily: "var(--serif)", fontSize: 22, fontWeight: 600, lineHeight: 1.5, padding: "12px 0", borderTop: "1px solid rgba(255,255,255,.15)", ...S.fade(6 + i * 1.2) }}>{l}</div>
+          <div key={l} style={{ fontFamily: "var(--serif)", fontSize: 22, fontWeight: 600, lineHeight: 1.5, padding: "12px 0", borderTop: "1px solid rgba(255,255,255,.15)", ...S.fade((couple ? 3 : 6) + i * (couple ? 0.8 : 1.2)) }}>{couple ? `${i + 1}. ${l}` : l}</div>
         ))}
       </div>
-      <button style={{ ...S.btn, ...S.fade(10) }} onClick={() => { hush(); startAmbient(); onNext(); }}>약속할게요</button>
+      <button style={{ ...S.btn, ...S.fade(couple ? 6 : 10) }} onClick={() => { hush(); startAmbient(); onNext(); }}>약속할게요</button>
     </div>
   );
 }
