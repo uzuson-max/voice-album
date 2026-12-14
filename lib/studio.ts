@@ -9,6 +9,9 @@
 export type Mode = "family" | "couple";
 export type Setup = { mode?: Mode; parent: string; kid: string; birth?: number; visit?: number };
 export type VQ = { who: "P" | "K"; q: string }; // who = 답하는 사람 (묻는 사람이 휴대폰을 들고 읽는다)
+// 커플 영상 편지: who = 남기는 사람(P·K는 혼자, 상대는 미션 카드를 들고 자리를 비움 / both = 둘이 셀피)
+// {YOU} = 상대 이름, {YOU|는}처럼 조사도 쓸 수 있다
+export type CQ = { who: "P" | "K" | "both"; q: string; starters?: string[] };
 export type Room = "테이블" | "LP 소파" | "블루존" | "책상" | "마무리";
 
 export type Scene = {
@@ -31,6 +34,7 @@ export type Scene = {
   cam?: "user" | "environment"; // 사진 장면의 카메라
   qs?: string[];
   vqs?: VQ[];
+  cqs?: CQ[];          // 커플 영상 편지 (있으면 몰래 남기기 → 셀피 → 같이 보기 흐름)
   music?: "off";
   cut?: boolean;
 };
@@ -227,6 +231,8 @@ export const SID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
    커플 버전 — /couple  (결혼을 앞두었거나 미래를 진지하게 생각하는 두 사람)
    {P} = 신청한 사람 이름, {K} = 상대 이름. 이름 뒤 조사는 {P|이}처럼 쓴다
    ===================================================================== */
+const STARTERS = ["처음엔 몰랐는데, 너는…", "요즘 네가 ○○할 때, 사실…", "1년 뒤의 너한테 하고 싶은 말은…"];
+
 export const QUESTIONS_COUPLE = {
   talk: [
     "우리 처음 만난 날\n서로의 첫인상은\n어땠어?",
@@ -240,13 +246,10 @@ export const QUESTIONS_COUPLE = {
     "10년 전의 너에게\n지금의 나를 소개한다면\n뭐라고 할 거야?",
   ],
   interview: [
-    { who: "K", q: "나랑 같이 나이 들어가는 모습\n상상해본 적 있어?\n어떤 모습이었어?" },
-    { who: "P", q: "10년 뒤 오늘\n우리는 어디서\n뭘 하고 있을까?" },
-    { who: "K", q: "우리가 꼭 지키고 싶은 약속\n하나만 말해줘" },
-    { who: "P", q: "내가 힘들 때\n너한테 어떤 사람이었으면\n좋겠어?" },
-    { who: "K", q: "우리 부모님을 보면서\n닮고 싶은 점, 다르게 살고 싶은 점은\n뭐야?" },
-    { who: "P", q: "1년 뒤의 우리에게\n지금 한마디\n남겨줘" },
-  ] as VQ[],
+    { who: "P", q: "{YOU|는} 모를 것 같은데\n내가 {YOU|를} 좋아하는 이유", starters: STARTERS },
+    { who: "K", q: "{YOU|는} 모를 것 같은데\n내가 {YOU|를} 좋아하는 이유", starters: STARTERS },
+    { who: "both", q: "1년 뒤 오늘\n우리는 뭐 하고 있을까?\n둘이 같이 대답해줘" },
+  ] as CQ[],
 };
 
 export const SCENES_COUPLE: Scene[] = [
@@ -305,11 +308,11 @@ export const SCENES_COUPLE: Scene[] = [
     qs: QUESTIONS_COUPLE.lp,
   },
   {
-    id: "interview", room: "블루존", kind: "video", plan: 600, photo: "bluezone.jpg", sheet: "질문지 아래",
+    id: "interview", room: "블루존", kind: "video", plan: 720, photo: "bluezone.jpg",
     title: "블루존으로 이동해요",
-    lines: ["이제 앞으로의 우리를 묻는 시간이에요", "묻는 사람이 휴대폰을 들고 질문을 소리 내어 읽어요", "답하는 사람은 휴대폰 말고, 묻는 사람을 보고 답해요"],
-    say: ["이제, 블루존으로 이동할게요.", "이번엔, 앞으로의 우리를 묻는 시간이에요.", "묻는 사람이 휴대폰을 들고, 질문을 소리 내어 읽어주세요."],
-    vqs: QUESTIONS_COUPLE.interview,
+    lines: ["이번엔 한 사람씩, 서로 몰래 영상 편지를 남겨요", "휴대폰을 거치대에 세워주세요", "기다리는 사람은 미션 카드를 들고 잠깐 자리를 비워요"],
+    say: ["이제, 블루존으로 이동할게요.", "이번엔 한 사람씩, 서로 몰래 영상 편지를 남길 거예요.", "휴대폰을, 거치대에 세워주세요."],
+    cqs: QUESTIONS_COUPLE.interview,
   },
   {
     id: "write", room: "책상", kind: "timer", plan: 240, photo: "desk.jpg", sheet: "기록지",
@@ -355,7 +358,7 @@ export const DIARY: Record<Mode, Chapter[]> = {
     { t: "서로에게 어울리는 차", text: "상대에게 어울리는 차를 하나씩 골라주고,\n말없이 1분 바라본 뒤\n매일 보던 얼굴을 처음처럼 그렸어요.", files: [{ key: "drawing", label: "서로 그려준 얼굴" }, { key: "hands", label: "찻잔 옆에 포갠 두 손" }] },
     { t: "처음의 우리", text: "처음 만난 날의 첫인상부터\n'이 사람이다' 싶었던 순간까지 되짚었어요.", files: [{ key: "talk", label: "처음의 우리" }] },
     { t: "서로의 노래", text: "서로를 떠올리면 생각나는 노래를\n한 곡씩 들려주었어요.", files: [{ key: "lp", label: "서로의 노래와 이야기" }] },
-    { t: "앞으로의 우리", text: "휴대폰을 번갈아 건네며,\n10년 뒤의 우리를 물었어요.", files: [{ key: "interview-", label: "인터뷰", prefix: true }] },
+    { t: "몰래 남긴 영상 편지", text: "한 사람씩 몰래 영상 편지를 남기고,\n1년 뒤의 우리를 함께 그린 다음\n서로의 대답을 처음으로 같이 봤어요.", files: [{ key: "interview-", label: "영상 편지", prefix: true }] },
     { t: "마주 보고 읽은 편지", text: "처음 덮어두었던 한 줄 아래\n오늘 새로 알게 된 너를 덧붙여\n눈을 보며 읽어주었어요.", files: [{ key: "letter-read", label: "서로에게 읽어준 편지" }, { key: "letter", label: "두 사람의 기록지" }] },
   ],
 };
