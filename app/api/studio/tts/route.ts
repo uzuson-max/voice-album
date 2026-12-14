@@ -6,10 +6,10 @@ export const dynamic = "force-dynamic";
 
 // 스튜디오 진행자 목소리 (앱의 다람쥐 목소리와 따로 설정)
 //   STUDIO_TTS_VOICE  기본 ko-KR-Chirp3-HD-Gacrux (차분한 여성 중저음) · 남성 중저음은 ko-KR-Chirp3-HD-Charon
-//   STUDIO_TTS_RATE   기본 0.88 (1이 보통 속도)
+//   STUDIO_TTS_RATE   기본 1.05 (1이 보통 속도)
 //   GOOGLE_TTS_KEY    앱과 같은 키를 쓴다
 const VOICE = () => process.env.STUDIO_TTS_VOICE || "ko-KR-Chirp3-HD-Gacrux";
-const RATE = () => Number(process.env.STUDIO_TTS_RATE || "0.88") || 0.88;
+const RATE = () => Number(process.env.STUDIO_TTS_RATE || "1.05") || 1.05;
 
 export async function POST(req: Request) {
   const { text } = await req.json().catch(() => ({ text: "" }));
