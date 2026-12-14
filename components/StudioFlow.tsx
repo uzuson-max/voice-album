@@ -648,7 +648,7 @@ function Interview({ scene, run, factor, budget, onNext }: { scene: Scene; run: 
 }
 
 /* ================= 커플: 서로 몰래 남기는 영상 편지 → 둘이 셀피 → 같이 보기 =================
-   휴대폰은 거치대에 세운 채 손으로 넘기지 않는다. 한 사람이 남기는 동안 상대는 미션 카드를 들고 자리를 비운다 */
+   휴대폰은 거치대에 세운 채 손으로 넘기지 않는다. 한 사람이 남기는 동안 상대는 입구 쪽(블루존에서 안 보이는 곳)에서 기다린다 */
 const CLIPS: Record<string, Blob> = {}; // 같이 보기용 (새로고침하면 사라지고, 그땐 기록 링크에서 본다)
 
 function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext: () => void }) {
@@ -665,14 +665,14 @@ function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext
   const solo = item && item.who !== "both";
   const me = item?.who === "K" ? K : P;
   const you = item?.who === "K" ? P : K;
-  const mission = items.slice(0, qi + 1).filter((x) => x.who !== "both").length; // 미션 카드 번호
+  const mission = items.slice(0, qi + 1).filter((x) => x.who !== "both").length; // 몇 번째 영상 편지
   const q = item ? item.q.replace(/\{YOU\|([^}]+)\}/g, (_, p) => jo(you, p)).replace(/\{YOU\}/g, you) : "";
   const n = `interview-${qi + 1}`;
   const soloKeys = items.map((x, i) => (x.who !== "both" ? `interview-${i + 1}` : "")).filter(Boolean);
 
   useEffect(() => {
     if (step === "away") {
-      if (solo) say([`이번엔, ${jo(me, "이")} 남길 차례예요.`, `${jo(you, "은")} 미션 카드 ${mission}번을 들고, 입구 쪽으로 가주세요.`]);
+      if (solo) say([`이번엔, ${jo(me, "이")} 남길 차례예요.`, `${jo(you, "은")} 입구 쪽에서, 잠깐만 기다려주세요.`]);
       else say(["이제, 둘이 나란히 앉아주세요.", "마지막 질문은, 함께 대답할 거예요."]);
     }
     if (step === "call") say(["다 남겼어요.", `${jo(you, "을")} 불러주세요.`]);
@@ -712,7 +712,7 @@ function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext
         <div key={qi} style={{ ...S.big, textAlign: "center", margin: "18px 0 14px", ...S.fade(0) }}>이번엔<br />{jo(me, "이")} 남길 차례예요</div>
         <div style={{ ...S.card, textAlign: "left", ...S.fade(1) }}>
           <div style={S.label}>{jo(you, "은")}</div>
-          <p style={{ ...S.line, margin: 0 }}>선반의 <b>미션 카드 {mission}번</b>을 들고 입구 쪽으로 가주세요<br />이어폰을 끼고, 아까 {jo(me, "이")} 들려준 노래를 들어요</p>
+          <p style={{ ...S.line, margin: 0 }}>입구 쪽에서 잠깐 기다려주세요<br />부르면 돌아와요<br /><span style={{ fontSize: 15, opacity: 0.75 }}>기다리는 동안, 이따 쓸 편지지를 골라도 좋아요</span></p>
         </div>
         <button style={{ ...S.btn, ...S.fade(2) }} onClick={() => { hush(); setStep("rec"); }}>{jo(you, "이")} 자리를 비웠어요</button>
       </div>
