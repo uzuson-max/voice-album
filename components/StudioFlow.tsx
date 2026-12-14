@@ -296,7 +296,7 @@ function Intro({ run, onNext }: { run: Run; onNext: () => void }) {
         {couple ? (
           <>
             <div style={{ fontFamily: "var(--serif)", fontSize: 24, fontWeight: 600, color: "var(--ochre-hi)", ...S.fade(2) }}>오늘의 약속</div>
-            <div style={{ fontSize: 14, opacity: 0.7, margin: "6px 0 14px", ...S.fade(2) }}>함께 읽어주세요</div>
+            <div style={{ fontSize: 14, margin: "6px 0 14px", ...S.fade(2) }}><span style={{ color: "var(--ochre-hi)", fontWeight: 700 }}>{jo(P, "과")} {K}</span><span style={{ opacity: 0.7 }}>, 함께 읽어주세요</span></div>
           </>
         ) : (
           <>
