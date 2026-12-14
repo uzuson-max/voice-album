@@ -537,11 +537,16 @@ function Talk({ scene, run, limit, onNext }: { scene: Scene; run: Run; limit: nu
         </div>
       ) : (
         <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "20px 0" }}>
-          <div style={{ ...S.big, ...S.fade(0) }}>{qs.length ? `${scene.sheet || "질문지"}의 질문을\n하나씩 읽어드리세요` : fill(scene.title, run.setup)}</div>
+          {scene.topics ? (
+            <>
+              <div style={{ fontSize: 14, opacity: 0.65, marginBottom: 14 }}>노래를 들으며, 둘 다 대답해요</div>
+              {qs.map((q, i) => <div key={i} style={{ ...S.big, fontSize: 24, marginBottom: 18, ...S.fade(i) }}>{q}</div>)}
+            </>
+          ) : <div style={{ ...S.big, ...S.fade(0) }}>{qs.length ? `${scene.sheet || "질문지"}의 질문을\n하나씩 읽어드리세요` : fill(scene.title, run.setup)}</div>}
           {dark && <p style={{ fontSize: 15, opacity: 0.6, marginTop: 16 }}>휴대폰은 내려두고, 서로를 보면서요</p>}
         </div>
       )}
-      {qs.length > 0 && <button style={{ ...S.ghost, border: "none", color: "inherit", opacity: 0.7, fontSize: 14 }} onClick={() => setShowQ(!showQ)}>{showQ ? "질문 닫기" : "기록지가 없다면, 화면으로 질문 보기"}</button>}
+      {qs.length > 0 && !scene.topics && <button style={{ ...S.ghost, border: "none", color: "inherit", opacity: 0.7, fontSize: 14 }} onClick={() => setShowQ(!showQ)}>{showQ ? "질문 닫기" : "기록지가 없다면, 화면으로 질문 보기"}</button>}
 
       {r.on ? (
         <div>
@@ -669,10 +674,13 @@ function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext
   const q = item ? item.q.replace(/\{YOU\|([^}]+)\}/g, (_, p) => jo(you, p)).replace(/\{YOU\}/g, you) : "";
   const n = `interview-${qi + 1}`;
   const soloKeys = items.map((x, i) => (x.who !== "both" ? `interview-${i + 1}` : "")).filter(Boolean);
+  // 테스트 스위치: 링크 뒤에 &v=together → 자리를 비우지 않고 서로 찍어주기 (같이 보기 없음)
+  const [together] = useState(() => { try { return new URLSearchParams(location.search).get("v") === "together"; } catch { return false; } });
 
   useEffect(() => {
     if (step === "away") {
-      if (solo) say([`이번엔, ${jo(me, "이")} 남길 차례예요.`, `${jo(you, "은")} 입구 쪽에서, 잠깐만 기다려주세요.`]);
+      if (solo && together) say([`이번엔, ${jo(me, "이")} 말할 차례예요.`, `${jo(you, "이")} 휴대폰을 들고, 찍어주세요.`]);
+      else if (solo) say([`이번엔, ${jo(me, "이")} 남길 차례예요.`, `${jo(you, "은")} 입구 쪽에서, 잠깐만 기다려주세요.`]);
       else say(["이제, 둘이 나란히 앉아주세요.", "마지막 질문은, 함께 대답할 거예요."]);
     }
     if (step === "call") say(["다 남겼어요.", `${jo(you, "을")} 불러주세요.`]);
@@ -680,8 +688,9 @@ function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext
   }, [step, qi]);
 
   function after() {
-    if (solo) setStep("call");
+    if (solo && !together) setStep("call");
     else if (qi < items.length - 1) { setQi(qi + 1); setStep("away"); }
+    else if (together) onNext();
     else setStep("watch");
   }
   function nextItem() {
@@ -692,7 +701,7 @@ function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext
   async function begin() {
     setErr("");
     try {
-      await r.start(true, "user", STUDIO.clipSec, async (blob) => {
+      await r.start(true, solo && together ? "environment" : "user", STUDIO.clipSec, async (blob) => {
         if (!blob) { setErr("영상이 비어 있어요. 다시 찍어주세요"); return; }
         setSaving(true);
         try { CLIPS[n] = blob; await put(run, n, blob); setSaving(false); after(); }
@@ -705,6 +714,16 @@ function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext
 
   const center: React.CSSProperties = { minHeight: "70vh", display: "flex", flexDirection: "column", justifyContent: "center", textAlign: "center" };
 
+  if (step === "away" && solo && together) {
+    return (
+      <div style={center}>
+        <div style={{ fontSize: 14, color: "var(--muted)", fontWeight: 600 }}>영상 편지 {mission} / {soloKeys.length}</div>
+        <div key={qi} style={{ ...S.big, textAlign: "center", margin: "18px 0 10px", ...S.fade(0) }}>이번엔<br />{jo(me, "이")} 말할 차례예요</div>
+        <p style={{ ...S.p, ...S.fade(1) }}>{jo(you, "이")} 휴대폰을 들고 찍어주세요<br />{jo(me, "은")} 카메라 말고, {jo(you, "을")} 보고 말해요</p>
+        <button style={{ ...S.btn, ...S.fade(2) }} onClick={() => { hush(); setStep("rec"); }}>준비됐어요</button>
+      </div>
+    );
+  }
   if (step === "away") {
     return solo ? (
       <div style={center}>
@@ -739,20 +758,20 @@ function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext
   return (
     <div>
       <div style={{ position: "relative", borderRadius: 18, overflow: "hidden", background: "var(--charcoal)", aspectRatio: "3 / 4", marginBottom: 14 }}>
-        {r.on && <video ref={vid} autoPlay playsInline muted style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scaleX(-1)" }} />}
+        {r.on && <video ref={vid} autoPlay playsInline muted style={{ width: "100%", height: "100%", objectFit: "cover", transform: solo && together ? "none" : "scaleX(-1)" }} />}
         <div style={{ position: "absolute", inset: 0, padding: 18, display: "flex", flexDirection: "column", justifyContent: "space-between", color: "#FBF5EE", background: "linear-gradient(180deg, rgba(0,0,0,.5), transparent 30%, transparent 42%, rgba(0,0,0,.7))" }}>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, letterSpacing: ".08em" }}>
             <span>우리집 레코드 · {shortRecord(run.setup)}</span><span>{solo ? `${me} → ${you}` : `${P} & ${K}`}</span>
           </div>
           <div>
-            {solo && <div style={{ fontSize: 13, opacity: 0.85, marginBottom: 10, lineHeight: 1.6 }}>이 영상은 끝날 때까지 {jo(you, "이")} 볼 수 없어요<br />평소엔 못 했던 말, 오늘은 해도 돼요</div>}
+            {solo && !together && <div style={{ fontSize: 13, opacity: 0.85, marginBottom: 10, lineHeight: 1.6 }}>이 영상은 끝날 때까지 {jo(you, "이")} 볼 수 없어요<br />평소엔 못 했던 말, 오늘은 해도 돼요</div>}
             <div style={{ fontFamily: "var(--serif)", fontSize: 23, lineHeight: 1.5, fontWeight: 600, whiteSpace: "pre-line" }}>{q}</div>
             {item.starters && (
               <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 4 }}>
                 {item.starters.map((t) => <span key={t} style={{ fontSize: 14, opacity: 0.85 }}>· {t}</span>)}
               </div>
             )}
-            <div style={{ marginTop: 10, fontSize: 13, opacity: 0.8 }}>{r.on ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={S.dot} /> {mmss(STUDIO.clipSec - r.sec)} · 서두르지 않아도 괜찮아요</span> : solo ? `카메라를 보고, ${you}에게 말하듯이` : "둘이 같이 카메라를 보고"}</div>
+            <div style={{ marginTop: 10, fontSize: 13, opacity: 0.8 }}>{r.on ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={S.dot} /> {mmss(STUDIO.clipSec - r.sec)} · 서두르지 않아도 괜찮아요</span> : solo && together ? `${jo(you, "을")} 보고 말해요` : solo ? `카메라를 보고, ${you}에게 말하듯이` : "둘이 같이 카메라를 보고"}</div>
           </div>
         </div>
       </div>

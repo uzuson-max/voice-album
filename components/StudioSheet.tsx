@@ -77,9 +77,9 @@ export function SheetView({ mode = "family" }: { mode?: Mode }) {
         <div className="s">휴대폰은 내려두고, 서로를 보면서 하나씩 읽어주세요. 대답이 길어지면 다음 질문은 넘겨도 괜찮아요.</div>
         {[
           couple ? ["위 · 처음의 우리", "번갈아 읽고, 둘 다 답해요", Q.talk.map(g)] : ["위 · 차 한 잔의 이야기", "자녀가 묻고 부모님이 답해요", Q.talk.map(g)],
-          couple ? ["가운데 · 서로의 노래", "LP 소파에서, 노래를 들으며", Q.lp.map(g)] : ["가운데 · 그 시절 노래", "LP 소파에서, 노래를 들으며", Q.lp.map(g)],
+          couple ? ["가운데 · 서로의 노래", "LP 소파에서, 노래를 들으며 둘 다 대답해요", Q.lp.map(g)] : ["가운데 · 그 시절 노래", "LP 소파에서, 노래를 들으며", Q.lp.map(g)],
           couple
-            ? ["아래 · 몰래 남기는 영상 편지", "블루존에서, 휴대폰 화면이 안내해요. 질문은 그때 처음 열려요", []]
+            ? ["아래 · 몰래 남기는 영상 편지", "블루존에서, 휴대폰 화면이 차례를 안내해요", []]
             : ["아래 · 서로에게 묻는 시간", "블루존에서, 묻는 사람이 휴대폰을 들고 읽어요", (Q.interview as { who: string; q: string }[]).map((q) => `${q.who === "P" ? "자녀 → 부모님" : "부모님 → 자녀"}  ${g(q.q)}`)],
         ].map(([t, sub, qs]: any) => (
           <div key={t} className="sec" style={{ marginTop: "8mm" }}>
