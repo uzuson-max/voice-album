@@ -35,7 +35,9 @@ export type Scene = {
   qs?: string[];
   vqs?: VQ[];
   cqs?: CQ[];
-  topics?: boolean;    // 질문을 한 화면에 다 보여주고 둘 다 대답 (서로의 노래)          // 커플 영상 편지 (있으면 몰래 남기기 → 셀피 → 같이 보기 흐름)
+  topics?: boolean;
+  autoStart?: boolean; // 안내 목소리가 끝나면 버튼 없이 활동 시작
+  autoNext?: boolean;  // 시간이 되면 버튼 없이 다음 장면으로    // 질문을 한 화면에 다 보여주고 둘 다 대답 (서로의 노래)          // 커플 영상 편지 (있으면 몰래 남기기 → 셀피 → 같이 보기 흐름)
   music?: "off";
   cut?: boolean;
 };
@@ -262,19 +264,20 @@ export const SCENES_COUPLE: Scene[] = [
   {
     id: "open", room: "테이블", kind: "timer", plan: 150, photo: "table.jpg", sheet: "기록지",
     title: "우드 테이블로 이동해요",
-    lines: ["입구의 기록지와 질문지를 챙겨 마주 앉아요", "기록지 맨 위 칸에 한 줄을 적어요", "예) 지금 나에게 너는 '든든한 내 편' 같은 사람"],
-    say: ["이제, 우드 테이블로 이동할게요.", "기록지 맨 위 칸에, 지금 나에게 너는 어떤 사람인지, 한 줄만 적어주세요.", "다 쓰면, 아직 보여주지 마세요."],
-    doing: "지금 나에게\n너는 어떤 사람인가요", after: "다 썼다면\n기록지를 덮어두세요",
+    lines: ["입구의 기록지와 질문지를 챙겨 마주 앉아요", "기록지 맨 위 칸에", "상대를 한 문장으로 설명해주세요"],
+    say: ["이제, 우드 테이블로 이동할게요.", "기록지 맨 위 칸에, 상대를 한 문장으로 설명해주세요.", "다 쓰면, 아직 보여주지 마세요."],
+    doing: "상대를\n한 문장으로 설명해주세요", after: "다 썼다면\n기록지를 덮어두세요",
   },
   {
     id: "tea", room: "테이블", kind: "timer", plan: 120, fixed: true,
-    title: "서로에게 어울리는 차",
+    title: "서로에게 차 골라주기", autoStart: true, autoNext: true,
     lines: ["상대에게 어울릴 것 같은 차를 하나씩 골라요", "포트에 물을 올려주세요", "물은 뜨거우니 조심하세요"],
     say: ["상대에게 어울릴 것 같은 차를, 하나씩 골라주세요.", "왜 그 차를 골랐는지는, 조금 이따 말해줘요."],
-    doing: "물이 끓는 동안\n자리에 앉아주세요", after: "자리에 앉았다면\n다음으로",
+    doing: "물이 끓는 동안\n자리에 앉아주세요", after: "물이 다 끓었어요",
+    afterSay: ["물이 다 끓었어요.", "차는 우려두고, 자리에 앉아주세요."],
   },
   {
-    id: "gaze", room: "테이블", kind: "timer", plan: 60, fixed: true, art: "gaze",
+    id: "gaze", room: "테이블", kind: "timer", plan: 60, fixed: true, art: "gaze", autoNext: true,
     title: "1분만 서로를 바라봐요", lines: ["말없이, 서로의 눈을 1분만", "웃음이 나도 괜찮아요"],
     say: ["이제, 서로의 눈을 1분만 바라볼게요.", "웃음이 나도, 괜찮아요."],
     doing: "말없이\n서로의 눈을 바라보는 1분", after: "어떠셨어요?",
