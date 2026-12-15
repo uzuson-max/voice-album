@@ -8,7 +8,9 @@ import { STUDIO, DIARY, NEXT, EPILOGUE, recordName, seasonLabel, nextSeason, cov
 type F = { name: string; mime: string; url: string; download: string };
 
 export default function StudioResult({ params }: { params: { sid: string } }) {
-  const [d, setD] = useState<{ setup: Setup & { at?: string }; diary: any; expiresAt: number; files: F[] } | null>(null);
+  const [d, setD] = useState<{ setup: Setup & { at?: string }; diary: any; expiresAt: number; files: F[]; quotes?: Record<string, string> } | null>(null);
+  const [quotes, setQuotes] = useState<Record<string, string>>({});
+  const [quoting, setQuoting] = useState(false);
   const [err, setErr] = useState("");
   const [now, setNow] = useState(Date.now());
   const [phone, setPhone] = useState("");
@@ -18,7 +20,20 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
   useEffect(() => {
     fetch(`/api/studio/${params.sid}`).then(async (r) => {
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) setErr(j.error || "기록을 불러오지 못했어요"); else setD(j);
+      if (!r.ok) { setErr(j.error || "기록을 불러오지 못했어요"); return; }
+      setD(j); setQuotes(j.quotes || {});
+      // 녹음·영상 속 '실제로 한 말'을 아직 안 뽑았으면, 파일마다 따로 요청한다 (한 번 만들면 저장돼서 다음엔 바로 나온다)
+      const QUOTABLE = /^(talk|lp|letter-read|interview-\d+)$/;
+      const todo = (j.files as F[]).map((f) => f.name.replace(/\.[a-z0-9]+$/, "")).filter((b) => QUOTABLE.test(b) && !(j.quotes || {})[b]);
+      if (!todo.length) return;
+      setQuoting(true);
+      await Promise.all(todo.map(async (b) => {
+        try {
+          const q = await (await fetch(`/api/studio/${params.sid}/quote`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ file: b }) })).json();
+          if (q.ok && q.quote) setQuotes((m) => ({ ...m, [b]: q.quote }));
+        } catch {}
+      }));
+      setQuoting(false);
     });
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
@@ -50,6 +65,7 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
   }, [0, 0, 0]);
   const tally = [kinds[0] && `사진 ${kinds[0]}장`, kinds[1] && `녹음 ${kinds[1]}개`, kinds[2] && `영상 ${kinds[2]}개`].filter(Boolean).join(" · ");
   let n = 0;
+  const who = (b: string) => (mode === "couple" ? ({ "interview-1": setup.parent, "interview-2": setup.kid, "interview-3": "둘이 함께" } as Record<string, string>)[b] || "" : "");
   const chapters = DIARY[mode].map((ch) => {
     const items = ch.files.flatMap((x) => x.prefix
       ? d.files.filter((y) => base(y.name).startsWith(x.key)).sort((a, b) => a.name.localeCompare(b.name)).map((y, i) => ({ file: y, label: `${x.label} ${i + 1}` }))
@@ -80,10 +96,10 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
 .eb{font-size:12px;letter-spacing:.14em;color:#A8582F;font-weight:700}.t{font-family:serif;font-size:24px;font-weight:600;margin:6px 0 0}
 .ch{margin:40px 0 14px}.n{font-size:13px;font-weight:700;color:#A8582F;margin-right:8px}.w{font-size:13px;color:#7A6F66;font-weight:600}
 .ch p{font-family:serif;font-size:19px;line-height:1.8;font-weight:600;margin:8px 0 0}.card{background:#FBF7F1;border:1px solid #DDD3C6;border-radius:16px;padding:14px;margin-bottom:12px}
-.lb{font-size:13px;font-weight:700;color:#7A6F66;margin-bottom:10px}img,video{width:100%;border-radius:10px;display:block}audio{width:100%}.cv img{border-radius:6px;box-shadow:0 18px 40px rgba(47,43,40,.25)}</style></head><body><main>
+.lb{font-size:13px;font-weight:700;color:#7A6F66;margin-bottom:10px}blockquote{margin:4px 4px 14px;padding-left:14px;border-left:2px solid #A8582F;font-family:serif;font-size:18px;line-height:1.5}blockquote small{display:block;font-family:sans-serif;font-size:13px;color:#7A6F66;margin-top:4px}img,video{width:100%;border-radius:10px;display:block}audio{width:100%}.cv img{border-radius:6px;box-shadow:0 18px 40px rgba(47,43,40,.25)}</style></head><body><main>
 ${cover ? `<div class="cv">${tag(cover)}</div>` : ""}
 <div style="text-align:center;margin:26px 0 0"><div class="eb">우리집 레코드 · ${esc(seasonLabel(sd))}</div><div class="t">${esc(recordName(setup))}</div></div>
-${chapters.map((c, k) => `<div class="ch"><span class="n">${String(k + 1).padStart(2, "0")}</span><span class="w">${esc(c.t)}</span><p>${esc(c.text)}</p></div>${c.items.map((it) => `<div class="card"><div class="lb">${esc(it.label)}</div>${tag(it.file)}</div>`).join("")}`).join("\n")}
+${chapters.map((c, k) => `<div class="ch"><span class="n">${String(k + 1).padStart(2, "0")}</span><span class="w">${esc(c.t)}</span><p>${esc(c.text)}</p></div>${c.items.map((it) => { const q = quotes[base(it.file.name)]; return `${q ? `<blockquote>“${esc(q)}”${who(base(it.file.name)) ? `<small>— ${esc(who(base(it.file.name)))}</small>` : ""}</blockquote>` : ""}<div class="card"><div class="lb">${esc(it.label)}</div>${tag(it.file)}</div>`; }).join("")}`).join("\n")}
 <div style="text-align:center;margin:44px 0 10px"><div class="eb">${esc(recordName(setup))} · 끝</div></div></main></body></html>`;
       out["우리의 기록.html"] = [new TextEncoder().encode(html), { level: 0 }];
       setPack("파일을 만드는 중…");
@@ -119,13 +135,22 @@ ${chapters.map((c, k) => `<div class="ch"><span class="n">${String(k + 1).padSta
           <div style={{ fontFamily: "var(--serif)", fontSize: 24, fontWeight: 600, marginTop: 6 }}>{recordName(setup)}</div>
         </div>
         {DL}
+        {quoting && <p style={{ ...S.p, fontSize: 13, textAlign: "center", marginTop: 14 }}>녹음 속 두 사람의 말을 글로 옮기는 중이에요…</p>}
 
         {chapters.map((c) => {
           n += 1; // 남긴 게 없는 장은 건너뛴다 (예: LP를 건너뛴 날)
           return (
             <div key={c.t}>
               <Chapter n={String(n).padStart(2, "0")} t={c.t} text={c.text} pen={mode === "couple"} />
-              {c.items.map((it) => <Item key={it.file.name} f={it.file} label={it.label} />)}
+              {c.items.map((it) => {
+                const b = base(it.file.name);
+                return (
+                  <div key={it.file.name}>
+                    {quotes[b] && <Quote text={quotes[b]} who={who(b)} pen={mode === "couple"} />}
+                    <Item f={it.file} label={it.label} />
+                  </div>
+                );
+              })}
             </div>
           );
         })}
@@ -159,6 +184,16 @@ ${chapters.map((c, k) => `<div class="ch"><span class="n">${String(k + 1).padSta
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+// 녹음·영상 속에서 실제로 한 말 한 줄
+function Quote({ text, who, pen }: { text: string; who?: string; pen?: boolean }) {
+  return (
+    <div style={{ margin: "4px 4px 14px", paddingLeft: 14, borderLeft: "2px solid var(--accent)" }}>
+      <div style={{ fontFamily: pen ? "var(--pen)" : "var(--serif)", fontSize: pen ? 25 : 18, lineHeight: 1.5, fontWeight: pen ? 400 : 600 }}>“{text}”</div>
+      {who && <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4, fontWeight: 600 }}>— {who}</div>}
     </div>
   );
 }

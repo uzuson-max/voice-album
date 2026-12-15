@@ -31,7 +31,13 @@ export async function GET(_req: Request, { params }: { params: { sid: string } }
     ]);
     files.push({ name: f.name, mime: (f.metadata as any)?.mimetype || "", url: view?.signedUrl, download: dl?.signedUrl });
   }
-  return NextResponse.json({ setup: setup || {}, diary, expiresAt, files });
+  // 이미 만들어진 인용(실제로 한 말 한 줄)
+  const quotes: Record<string, string> = {};
+  await Promise.all((list || []).filter((f) => /^quote-.+\.json$/.test(f.name)).map(async (f) => {
+    const q = await readJson(store, `${dir}/${f.name}`);
+    if (q?.ok && q.quote) quotes[f.name.slice(6, -5)] = q.quote;
+  }));
+  return NextResponse.json({ setup: setup || {}, diary, expiresAt, files, quotes });
 }
 
 // 후기(review) · '매주 질문 주고받기' 알림 신청(interest)
