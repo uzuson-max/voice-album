@@ -37,6 +37,7 @@ export type Scene = {
   cqs?: CQ[];
   topics?: boolean;
   autoStart?: boolean; // 안내 목소리가 끝나면 버튼 없이 활동 시작
+  moveSec?: number;    // 장소를 옮기는 장면: 안내 후 이만큼 기다렸다가 자동 시작 (도착했어요로 바로 시작 가능)
   autoNext?: boolean;  // 시간이 되면 버튼 없이 다음 장면으로
   doneLabel?: string;  // 활동 중 버튼 문구 (기본: 다 했어요)
   cues?: { at: number; say: string; text: string }[]; // 활동 중 at초에 한 마디씩 이어서 안내    // 질문을 한 화면에 다 보여주고 둘 다 대답 (서로의 노래)          // 커플 영상 편지 (있으면 몰래 남기기 → 셀피 → 같이 보기 흐름)
@@ -313,21 +314,21 @@ export const SCENES_COUPLE: Scene[] = [
     qs: QUESTIONS_COUPLE.talk,
   },
   {
-    id: "lp", room: "LP 소파", kind: "audio", plan: 300, file: "lp", photo: "lp.jpg", music: "off", sheet: "질문지 가운데", cut: true, autoStart: true,
+    id: "lp", room: "LP 소파", kind: "audio", plan: 300, file: "lp", photo: "lp.jpg", music: "off", sheet: "질문지 가운데", cut: true, autoStart: true, moveSec: 30,
     title: "LP 소파로 이동해요", lines: ["지금 서로한테 들려주고 싶은 노래", "한 곡씩 틀어줘요", "노래를 들으며, 아래 이야기에 둘 다 대답해요"],
     say: ["이제, LP 소파로 이동할게요.", "지금 서로한테 들려주고 싶은 노래를, 한 곡씩 틀어주세요."],
     doSay: ["노래를 들으며, 둘 다 하나씩 이야기해보세요.", "지금부터 녹음할게요."], topics: true,
     qs: QUESTIONS_COUPLE.lp,
   },
   {
-    id: "interview", room: "블루존", kind: "video", plan: 720, photo: "bluezone.jpg", autoStart: true,
+    id: "interview", room: "블루존", kind: "video", plan: 720, photo: "bluezone.jpg", autoStart: true, moveSec: 30,
     title: "블루존으로 이동해요",
     lines: ["이번엔 서로에게 영상 편지를 남기는 시간이에요", "한 사람씩 차례로 남기고", "마지막은 둘이 함께 찍어요"],
     say: ["이제, 블루존으로 이동할게요.", "이번엔, 서로에게 영상 편지를 남기는 시간이에요.", "차례는, 화면이 알려줄게요."],
     cqs: QUESTIONS_COUPLE.interview,
   },
   {
-    id: "write", room: "책상", kind: "timer", plan: 240, photo: "desk.jpg", sheet: "기록지", autoStart: true, doneLabel: "다 썼어요",
+    id: "write", room: "책상", kind: "timer", plan: 240, photo: "desk.jpg", sheet: "기록지", autoStart: true, moveSec: 30, doneLabel: "다 썼어요",
     title: "책상으로 이동해요",
     lines: ["덮어뒀던 기록지를 다시 열어요", "처음 쓴 한 문장 아래에, 오늘 새로 알게 된 너를 적고", "맨 아래 칸에 짧은 편지를 써요", "아까 골라둔 편지지가 있다면, 거기에 써도 좋아요"],
     say: ["이제, 책상으로 이동할게요.", "덮어뒀던 기록지를 다시 열어주세요.", "처음 쓴 한 문장 아래에 오늘 새로 알게 된 너를 적고, 짧은 편지를 써주세요."],
