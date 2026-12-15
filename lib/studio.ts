@@ -259,8 +259,8 @@ export const QUESTIONS_COUPLE = {
 
 export const SCENES_COUPLE: Scene[] = [
   {
-    id: "door", room: "테이블", kind: "door", plan: 60, cam: "user", file: "door", title: "어서 오세요", lines: ["들어오신 문을 배경으로", "둘이 함께 한 장 남기고 시작해요"],
-    say: ["어서 오세요.", "스튜디오 합에, 추억을 남기러 오신 걸 환영해요.", "들어오신 문을 배경으로, 둘이 함께 한 장 남기고 시작할게요."],
+    id: "door", room: "테이블", kind: "door", plan: 60, cam: "user", file: "door", title: "어서 오세요", lines: ["들어오신 문을 배경으로", "둘이 사진 한 장 남기고 시작해요"],
+    say: ["어서 오세요.", "스튜디오 합에, 추억을 남기러 오신 걸 환영해요.", "들어오신 문을 배경으로, 둘이 사진 한 장 남기고 시작할게요."],
   },
   {
     id: "intro", room: "테이블", kind: "intro", plan: 75, title: "오늘의 약속", lines: PROMISES_COUPLE,
