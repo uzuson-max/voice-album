@@ -888,7 +888,7 @@ function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext
         <div key={qi} style={{ ...S.big, textAlign: "center", margin: "18px 0 14px", ...S.fade(0) }}>이번엔<br />{jo(me, "이")} 남길 차례예요</div>
         <div style={{ ...S.card, textAlign: "left", ...S.fade(1) }}>
           <div style={S.label}>{jo(you, "은")}</div>
-          <p style={{ ...S.line, margin: 0 }}>입구 쪽에서 잠깐 기다려주세요<br />부르면 돌아와요<br /><span style={{ fontSize: 15, opacity: 0.75 }}>기다리는 동안, 이따 쓸 편지지를 골라도 좋아요</span></p>
+          <p style={{ ...S.line, margin: 0 }}>입구 쪽에서 잠깐 기다려주세요<br />부르면 돌아와요</p>
         </div>
         <button style={{ ...S.btn, ...S.fade(2) }} onClick={() => { hush(); setStep("rec"); }}>{jo(you, "이")} 자리를 비웠어요</button>
       </div>

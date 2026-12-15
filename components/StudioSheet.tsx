@@ -57,14 +57,21 @@ export function SheetView({ mode = "family" }: { mode?: Mode }) {
             <div style={{ flex: 1, border: "1px solid #D6CDBF", borderRadius: "3mm", marginTop: "3mm", minHeight: "70mm" }} />
           </div>
 
+          {couple && (
+            <div className="sec">
+              <div><span className="no">3</span><b>우리의 주제곡</b> <span className="s">· LP 소파에서, 둘이 정한 노래 제목</span></div>
+              <div className="ln" />
+            </div>
+          )}
+
           <div className="sec">
-            <div><span className="no">3</span><b>{couple ? "오늘 새로 알게 된 너" : "오늘 새로 알게 된 것"}</b> <span className="s">· 마지막 책상에서</span></div>
+            <div><span className="no">{couple ? 4 : 3}</span><b>{couple ? "오늘 새로 알게 된 너" : "오늘 새로 알게 된 것"}</b> <span className="s">· 마지막 책상에서</span></div>
             <div className="ln" /><div className="ln" />
           </div>
 
           <div className="sec">
-            <div><span className="no">4</span><b>{couple ? "너에게, 짧은 편지" : <><span className="circle" style={{ fontSize: "10pt" }}>{w.you}</span> 에게, 짧은 편지</>}</b> <span className="s">· 다 쓰면 마주 보고 읽어줘요</span></div>
-            {Array.from({ length: 6 }).map((_, i) => <div key={i} className="ln" />)}
+            <div><span className="no">{couple ? 5 : 4}</span><b>{couple ? "너에게, 짧은 편지" : <><span className="circle" style={{ fontSize: "10pt" }}>{w.you}</span> 에게, 짧은 편지</>}</b> <span className="s">· 다 쓰면 마주 보고 읽어줘요</span></div>
+            {Array.from({ length: couple ? 5 : 6 }).map((_, i) => <div key={i} className="ln" />)}
           </div>
           <div className="s" style={{ marginTop: "4mm", display: "flex", justifyContent: "space-between" }}><span>{couple ? "서로에게만 집중하기 · 오글거려도 예쁜 말 해주기 · 아껴둔 마음 다 꺼내기" : "어떤 대답이든 괜찮아요 · 말이 끝날 때까지 기다려주기 · 아껴둔 말, 오늘은 꺼내도 돼요"}</span><span>STUDIO HAP</span></div>
         </div>
