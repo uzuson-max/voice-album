@@ -215,6 +215,9 @@ function Welcome({ mode, onStart }: { mode: Mode; onStart: (r: Run) => void }) {
     if (!parent?.trim() || !kid?.trim()) return setErr(couple ? "두 사람의 이름을 적어주세요" : "누구와 오셨는지 골라주세요");
     unlockSound(); startAmbient(); // 배경음은 시작부터 잔잔하게
     setBusy(true); setErr("");
+    // 카메라·마이크 권한을 여기서 한 번에 받아둔다 (녹음·촬영 도중 팝업이 뜨지 않게)
+    try { const s = await navigator.mediaDevices.getUserMedia({ audio: true, video: { facingMode: "user" } }); s.getTracks().forEach((t) => t.stop()); }
+    catch (e: any) { if (e?.name === "NotAllowedError") { setBusy(false); return setErr("카메라와 마이크를 허용해야 기록을 남길 수 있어요. 브라우저 설정에서 허용해주세요"); } }
     const setup: Setup = { mode, parent: parent.trim(), kid: kid.trim(), visit, ...(!couple && birth ? { birth: Number(birth) } : {}) };
     const r: Run = { sid: crypto.randomUUID(), code: code.trim(), setup, idx: 0, t0: Date.now(), log: {} };
     (SC[1].say || []).forEach((t) => ttsUrl(fill(t, setup))); // 첫 인사 목소리를 미리 받아둔다
@@ -282,8 +285,14 @@ function Intro({ run, onNext }: { run: Run; onNext: () => void }) {
   // 커플: 선서처럼 함께 읽는 약속을 녹음해 기록의 첫 장(표지 다음)에 남긴다
   const r = useRec();
   const [busy, setBusy] = useState(false);
+  const [seated, setSeated] = useState(!couple); // 커플: 테이블에 앉은 다음 약속
   const blob = useRef<Blob | null>(null);
   useEffect(() => {
+    if (seated) return;
+    say(["이제, 입구 선반의 기록지와 질문지를 챙겨서", "우드 테이블에 마주 앉아주세요."]);
+  }, []);
+  useEffect(() => {
+    if (!seated) return;
     alarmSoft();
     let alive = true;
     const guide = couple
@@ -295,16 +304,30 @@ function Intro({ run, onNext }: { run: Run; onNext: () => void }) {
     }, couple ? 600 : 1200);
     (SC[run.idx + 1]?.say || []).forEach((x) => ttsUrl(fill(x, run.setup)));
     return () => { alive = false; clearTimeout(t); };
-  }, []);
+  }, [seated]);
   async function promised() {
     hush();
     if (couple && r.on) {
       setBusy(true);
       r.stop();
       await new Promise((ok) => setTimeout(ok, 700)); // 녹음 파일이 만들어질 시간
-      if (blob.current) { try { await put(run, "promise", blob.current); } catch {} }
+      if (blob.current) { CLIPS.promise = blob.current; try { await put(run, "promise", blob.current); } catch {} }
     }
     startAmbient(); onNext();
+  }
+  if (!seated) {
+    return (
+      <div style={S.page}>
+        <TopBar run={run} />
+        <Place src="table.jpg" room="테이블" />
+        <div style={S.fade(1)}>
+          <h2 style={S.h2}>우드 테이블에 앉아요</h2>
+          <p style={S.line}>입구 선반의 기록지와 질문지를 챙겨서</p>
+          <p style={S.line}>우드 테이블에 마주 앉아주세요</p>
+          <button style={S.btn} onClick={() => { hush(); setSeated(true); }}>앉았어요</button>
+        </div>
+      </div>
+    );
   }
   return (
     <div style={{ minHeight: "100vh", background: "var(--charcoal)", color: "#FBF5EE", padding: "60px 28px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
@@ -408,8 +431,8 @@ function SceneView({ scene, run, onNext }: { scene: Scene; run: Run; onNext: (p?
     say([...(late ? ["조금 짧게, 가볼게요."] : []), ...(scene.say || []).map(f)]).then(() => {
       if (scene.autoStart && alive) setTimeout(() => alive && setPhase("do"), 1200); // 안내가 끝나면 버튼 없이 시작
     });
-    return () => { alive = false; };
     (SC[run.idx + 1]?.say || []).forEach((t) => ttsUrl(f(t))); // 다음 장면 목소리를 미리 받아둔다
+    return () => { alive = false; };
   }, []);
   const done = () => onNext(late ? { lateSaid: true } : {});
 
@@ -434,6 +457,7 @@ function SceneView({ scene, run, onNext }: { scene: Scene; run: Run; onNext: (p?
       {scene.kind === "photo" && <Photo run={run} file={scene.file!} cam={scene.cam} onNext={done} />}
       {scene.kind === "door" && <Cover run={run} door onNext={done} />}
       {scene.kind === "cover" && <Cover run={run} onNext={done} />}
+      {scene.kind === "replay" && <Replay run={run} onNext={done} />}
       {scene.kind === "review" && <Review run={run} onNext={done} />}
     </>
   );
@@ -857,6 +881,33 @@ function Watch({ keys, items, run, onDone }: { keys: string[]; items: CQ[]; run:
       <video key={url} src={url} controls autoPlay playsInline onEnded={() => setEnded(true)} onPlay={() => setEnded(false)} style={{ width: "100%", borderRadius: 18, background: "var(--charcoal)", aspectRatio: "3 / 4", objectFit: "cover", marginBottom: 14 }} />
       {last ? <button style={S.btn} onClick={onDone}>다 봤어요</button>
         : <button style={{ ...S.btn, opacity: ended ? 1 : 0.85 }} onClick={() => { setI(i + 1); setEnded(false); }}>다음 영상 편지 보기</button>}
+    </div>
+  );
+}
+
+// 실험: 처음 함께 읽은 약속을 마지막에 다시 듣기
+function Replay({ run, onNext }: { run: Run; onNext: () => void }) {
+  const blob = CLIPS.promise;
+  const [playing, setPlaying] = useState(false);
+  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : ""), [blob]);
+  useEffect(() => {
+    if (!blob) { onNext(); return; } // 약속 녹음이 없으면 조용히 건너뛴다
+    let alive = true;
+    const a = new Audio(url);
+    (async () => {
+      await say(["편지까지 다 읽었네요.", "처음에 함께 읽었던 약속, 다시 들어볼까요?"]);
+      if (!alive) return;
+      quietAmbient(2); setPlaying(true);
+      a.onended = () => { setPlaying(false); if (musicOn) resumeAmbient(3); setTimeout(() => alive && onNext(), 2500); };
+      a.play().catch(() => { setPlaying(false); });
+    })();
+    return () => { alive = false; a.pause(); URL.revokeObjectURL(url); };
+  }, []);
+  if (!blob) return null;
+  return (
+    <div style={{ textAlign: "center", padding: "30px 0", ...S.fade(1) }}>
+      <p style={{ ...S.p, textAlign: "center" }}>{playing ? <><span style={S.dot} /> 처음에 함께 읽은 목소리예요</> : "오늘 처음 들어왔을 때의 두 사람"}</p>
+      <button style={{ ...S.ghost, border: "none", color: "var(--muted)" }} onClick={() => { hush(); onNext(); }}>다음으로</button>
     </div>
   );
 }
