@@ -135,7 +135,7 @@ function useRec() {
     live.current = st;
     setStream(st);
     const mime = pickMime(video);
-    const r = new MediaRecorder(st, { ...(mime ? { mimeType: mime } : {}), ...(video ? { videoBitsPerSecond: 1_500_000 } : { audioBitsPerSecond: 48_000 }) });
+    const r = new MediaRecorder(st, { ...(mime ? { mimeType: mime } : {}), ...(video ? { videoBitsPerSecond: 1_000_000 } : { audioBitsPerSecond: 48_000 }) });
     chunks.current = [];
     let auto = false;
     r.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
@@ -168,6 +168,9 @@ export default function StudioFlow({ mode = "family" }: { mode?: Mode }) {
   const [run, setRun] = useState<Run | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
+    // 커플 체험은 질문·약속 같은 '마음의 문장'을 손글씨로
+    const st = document.documentElement.style;
+    if (mode === "couple") { st.setProperty("--big", "var(--pen)"); st.setProperty("--big-size", "36px"); st.setProperty("--big-w", "400"); }
     try { const v = localStorage.getItem(KEY); if (v) setRun(JSON.parse(v)); } catch {}
     setReady(true);
     // 새로고침 뒤에도 첫 터치에서 소리를 다시 연다
@@ -360,7 +363,7 @@ function Intro({ run, onNext }: { run: Run; onNext: () => void }) {
           </>
         )}
         {sc.lines.map((l, i) => (
-          <div key={l} style={{ fontFamily: "var(--serif)", fontSize: 22, fontWeight: 600, lineHeight: 1.5, padding: "12px 0", borderTop: "1px solid rgba(255,255,255,.15)", ...S.fade((couple ? 3 : 6) + i * (couple ? 0.8 : 1.2)) }}>{couple ? `${i + 1}. ${l}` : l}</div>
+          <div key={l} style={{ fontFamily: couple ? "var(--pen)" : "var(--serif)", fontSize: couple ? 28 : 22, fontWeight: couple ? 400 : 600, lineHeight: 1.5, padding: "12px 0", borderTop: "1px solid rgba(255,255,255,.15)", ...S.fade((couple ? 3 : 6) + i * (couple ? 0.8 : 1.2)) }}>{couple ? `${i + 1}. ${l}` : l}</div>
         ))}
       </div>
       <button style={{ ...S.btn, ...S.fade(couple ? 6 : 10) }} disabled={busy} onClick={promised}>{busy ? "약속을 담는 중…" : "약속할게요"}</button>
@@ -463,12 +466,13 @@ function SceneView({ scene, run, onNext }: { scene: Scene; run: Run; onNext: (p?
         {scene.lines.map(f).filter(Boolean).map((l, i) => <p key={i} style={{ ...S.line, ...S.fade(i + 1) }}>{l}</p>)}
       </div>
       {hasDo && scene.autoStart && !scene.moveSec && <p style={{ ...S.small, ...S.fade(3) }}>안내가 끝나면 바로 시작돼요</p>}
-      {hasDo && scene.moveSec && <button style={{ ...S.ghost, ...S.fade(3) }} onClick={() => { hush(); setPhase("do"); }}>도착했어요</button>}
+      {hasDo && scene.moveSec && <button style={{ ...S.ghost, ...S.fade(3) }} onClick={() => { hush(); setPhase("do"); }}>{scene.moveLabel || "도착했어요"}</button>}
       {hasDo && !scene.autoStart && <button style={{ ...S.btn, ...S.fade(3) }} onClick={() => { hush(); setPhase("do"); }}>{scene.kind === "timer" ? "시작할게요" : scene.kind === "video" ? "자리 잡았어요" : "녹음 준비할게요"}</button>}
       {scene.kind === "photo" && <Photo run={run} file={scene.file!} cam={scene.cam} onNext={done} />}
       {scene.kind === "door" && <Cover run={run} door onNext={done} />}
       {scene.kind === "cover" && <Cover run={run} onNext={done} />}
       {scene.kind === "replay" && <Replay run={run} onNext={done} />}
+      {scene.kind === "album" && <AlbumUp run={run} onNext={done} />}
       {scene.kind === "review" && <Review run={run} onNext={done} />}
     </>
   );
@@ -810,7 +814,7 @@ function Interview({ scene, run, factor, budget, onNext }: { scene: Scene; run: 
           </div>
           <div>
             <div style={{ display: "inline-block", fontSize: 13, fontWeight: 700, background: "var(--primary)", padding: "4px 10px", borderRadius: 999, marginBottom: 10 }}>{who}</div>
-            <div style={{ fontFamily: "var(--serif)", fontSize: 23, lineHeight: 1.5, fontWeight: 600, whiteSpace: "pre-line" }}>{q}</div>
+            <div style={{ fontFamily: "var(--pen)", fontSize: 30, lineHeight: 1.4, whiteSpace: "pre-line" }}>{q}</div>
             <div style={{ marginTop: 10, fontSize: 13, opacity: 0.8 }}>{r.on ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={S.dot} /> {mmss(STUDIO.clipSec - r.sec)} · 서두르지 않아도 괜찮아요</span> : "질문을 소리 내어 읽고, 녹화를 시작하세요"}</div>
           </div>
         </div>
@@ -995,6 +999,70 @@ function Watch({ keys, items, run, onDone }: { keys: string[]; items: CQ[]; run:
       <video key={url} src={url} controls autoPlay playsInline onEnded={() => setEnded(true)} onPlay={() => setEnded(false)} style={{ width: "100%", borderRadius: 18, background: "var(--charcoal)", aspectRatio: "3 / 4", objectFit: "cover", marginBottom: 14 }} />
       {last ? <button style={S.btn} onClick={onDone}>다 봤어요</button>
         : <button style={{ ...S.btn, opacity: ended ? 1 : 0.85 }} onClick={() => { setI(i + 1); setEnded(false); }}>다음 영상 편지 보기</button>}
+    </div>
+  );
+}
+
+// 사진첩에서 고른 사진을 기록에 넣는다: 내 사진은 이 휴대폰에서, 상대 사진은 상대 휴대폰으로 QR을 찍어서
+async function shrink(f: Blob, max = 1600): Promise<Blob> {
+  try {
+    const img = await createImageBitmap(f);
+    const k = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise((ok) => c.toBlob((b) => ok(b || f), "image/jpeg", 0.88));
+  } catch { return f; }
+}
+function AlbumUp({ run, onNext }: { run: Run; onNext: () => void }) {
+  const { parent: P, kid: K } = run.setup;
+  const [mine, setMine] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [theirs, setTheirs] = useState(false);
+  const [qr, setQr] = useState("");
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    const link = `${location.origin}/couple/up?s=${run.sid}&c=${encodeURIComponent(run.code)}&n=${encodeURIComponent(K)}`;
+    import("qrcode").then((Q) => Q.toDataURL(link, { margin: 1, width: 360, color: { dark: "#2E2A27", light: "#FBF7F1" } })).then(setQr).catch(() => {});
+    // 상대 휴대폰에서 올라왔는지 확인
+    const t = setInterval(async () => {
+      try {
+        const j = await (await fetch(`/api/studio/${run.sid}`)).json();
+        if ((j.files || []).some((f: any) => String(f.name).startsWith("album-2"))) { setTheirs(true); clearInterval(t); }
+      } catch {}
+    }, 3000);
+    return () => clearInterval(t);
+  }, []);
+  async function pick(f?: File) {
+    if (!f) return;
+    setBusy(true); setErr("");
+    try { const b = await shrink(f); setMine(URL.createObjectURL(b)); await put(run, "album-1", b); }
+    catch (e: any) { setErr(e.message); setMine(""); }
+    setBusy(false);
+  }
+  const card: React.CSSProperties = { ...S.card, textAlign: "center", marginBottom: 12 };
+  return (
+    <div style={S.fade(2)}>
+      <div style={card}>
+        <div style={S.label}>{jo(P, "이")} 고른 사진 · 이 휴대폰에서</div>
+        {mine ? <img src={mine} alt="" style={{ width: "100%", borderRadius: 10, display: "block", marginTop: 8 }} /> : (
+          <label style={{ ...S.btn, display: "block", marginTop: 8, cursor: "pointer" }}>
+            {busy ? "올리는 중…" : "사진첩에서 고르기"}
+            <input type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
+          </label>
+        )}
+        {mine && busy && <p style={{ ...S.small, marginTop: 8 }}>올리는 중…</p>}
+      </div>
+      <div style={card}>
+        <div style={S.label}>{jo(K, "이")} 고른 사진 · {K}의 휴대폰에서</div>
+        {theirs ? <p style={{ ...S.p, textAlign: "center", margin: "10px 0 0", fontWeight: 700 }}>잘 들어왔어요 ✓</p> : (
+          <>
+            <p style={{ ...S.p, textAlign: "center", margin: "6px 0 10px" }}>{K}의 휴대폰 카메라로 이 QR을 찍어주세요</p>
+            {qr && <img src={qr} alt="QR" style={{ width: 180, height: 180, display: "block", margin: "0 auto" }} />}
+          </>
+        )}
+      </div>
+      {err && <p style={S.err}>{err}</p>}
+      <button style={S.btn} disabled={busy} onClick={onNext}>{mine && theirs ? "다음으로" : "이대로 넘어가기"}</button>
     </div>
   );
 }
@@ -1218,7 +1286,7 @@ const S = {
   eyebrow: { fontSize: 12, letterSpacing: ".14em", color: "var(--accent)", fontWeight: 700 } as React.CSSProperties,
   h1: { fontFamily: "var(--serif)", fontSize: 30, lineHeight: 1.4, fontWeight: 600, margin: "12px 0 14px" } as React.CSSProperties,
   h2: { fontFamily: "var(--serif)", fontSize: 26, lineHeight: 1.4, fontWeight: 600, margin: "10px 0 12px" } as React.CSSProperties,
-  big: { fontFamily: "var(--serif)", fontSize: 28, lineHeight: 1.55, fontWeight: 600, whiteSpace: "pre-line", letterSpacing: "-.01em" } as React.CSSProperties,
+  big: { fontFamily: "var(--big)", fontSize: "var(--big-size)", lineHeight: 1.45, fontWeight: "var(--big-w)" as any, whiteSpace: "pre-line", letterSpacing: "-.01em" } as React.CSSProperties,
   p: { fontSize: 16, lineHeight: 1.75, color: "var(--muted)", margin: "0 0 22px" } as React.CSSProperties,
   line: { fontSize: 17, lineHeight: 1.75, margin: "0 0 2px", color: "var(--ink)", opacity: 0.8 } as React.CSSProperties,
   card: { background: "var(--card)", border: "1px solid var(--line)", borderRadius: 16, padding: 20, marginBottom: 14 } as React.CSSProperties,

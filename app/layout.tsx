@@ -1,4 +1,6 @@
 import "./globals.css";
+import "@fontsource/nanum-pen-script/korean-400.css";
+import "@fontsource/nanum-pen-script/latin-400.css";
 import type { Metadata, Viewport } from "next";
 import { APP_NAME } from "@/lib/brand";
 import Splash from "@/components/Splash";

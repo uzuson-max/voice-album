@@ -118,7 +118,7 @@ ${chapters.map((c, k) => `<div class="ch"><span class="n">${String(k + 1).padSta
           n += 1; // 남긴 게 없는 장은 건너뛴다 (예: LP를 건너뛴 날)
           return (
             <div key={c.t}>
-              <Chapter n={String(n).padStart(2, "0")} t={c.t} text={c.text} />
+              <Chapter n={String(n).padStart(2, "0")} t={c.t} text={c.text} pen={mode === "couple"} />
               {c.items.map((it) => <Item key={it.file.name} f={it.file} label={it.label} />)}
             </div>
           );
@@ -155,14 +155,14 @@ ${chapters.map((c, k) => `<div class="ch"><span class="n">${String(k + 1).padSta
   );
 }
 
-function Chapter({ n, t, text }: { n: string; t: string; text: string }) {
+function Chapter({ n, t, text, pen }: { n: string; t: string; text: string; pen?: boolean }) {
   return (
     <div style={{ margin: "40px 0 14px" }}>
       <div style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
         <span style={{ fontSize: 13, fontWeight: 700, color: "var(--accent)" }}>{n}</span>
         <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 600 }}>{t}</span>
       </div>
-      <p style={{ fontFamily: "var(--serif)", fontSize: 19, lineHeight: 1.8, margin: "8px 0 0", fontWeight: 600, whiteSpace: "pre-line" }}>{text}</p>
+      <p style={{ fontFamily: pen ? "var(--pen)" : "var(--serif)", fontSize: pen ? 25 : 19, lineHeight: pen ? 1.55 : 1.8, margin: "8px 0 0", fontWeight: pen ? 400 : 600, whiteSpace: "pre-line" }}>{text}</p>
     </div>
   );
 }

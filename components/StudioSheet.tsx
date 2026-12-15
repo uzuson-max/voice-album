@@ -57,21 +57,15 @@ export function SheetView({ mode = "family" }: { mode?: Mode }) {
             <div style={{ flex: 1, border: "1px solid #D6CDBF", borderRadius: "3mm", marginTop: "3mm", minHeight: "70mm" }} />
           </div>
 
-          {couple && (
-            <div className="sec">
-              <div><span className="no">3</span><b>우리의 주제곡</b> <span className="s">· LP 소파에서, 둘이 정한 노래 제목</span></div>
-              <div className="ln" />
-            </div>
-          )}
 
           <div className="sec">
-            <div><span className="no">{couple ? 4 : 3}</span><b>{couple ? "오늘 새로 알게 된 너" : "오늘 새로 알게 된 것"}</b> <span className="s">· 마지막 책상에서</span></div>
+            <div><span className="no">3</span><b>{couple ? "오늘 새로 알게 된 너" : "오늘 새로 알게 된 것"}</b> <span className="s">· 마지막 책상에서</span></div>
             <div className="ln" /><div className="ln" />
           </div>
 
           <div className="sec">
-            <div><span className="no">{couple ? 5 : 4}</span><b>{couple ? "너에게, 짧은 편지" : <><span className="circle" style={{ fontSize: "10pt" }}>{w.you}</span> 에게, 짧은 편지</>}</b> <span className="s">· 다 쓰면 마주 보고 읽어줘요</span></div>
-            {Array.from({ length: couple ? 5 : 6 }).map((_, i) => <div key={i} className="ln" />)}
+            <div><span className="no">4</span><b>{couple ? "너에게, 짧은 편지" : <><span className="circle" style={{ fontSize: "10pt" }}>{w.you}</span> 에게, 짧은 편지</>}</b> <span className="s">· 다 쓰면 마주 보고 읽어줘요</span></div>
+            {Array.from({ length: 6 }).map((_, i) => <div key={i} className="ln" />)}
           </div>
           <div className="s" style={{ marginTop: "4mm", display: "flex", justifyContent: "space-between" }}><span>{couple ? "서로에게만 집중하기 · 오글거려도 예쁜 말 해주기 · 아껴둔 마음 다 꺼내기" : "어떤 대답이든 괜찮아요 · 말이 끝날 때까지 기다려주기 · 아껴둔 말, 오늘은 꺼내도 돼요"}</span><span>STUDIO HAP</span></div>
         </div>
@@ -84,7 +78,7 @@ export function SheetView({ mode = "family" }: { mode?: Mode }) {
         <div className="s">{couple ? "휴대폰은 내려두고, 서로를 보면서 번갈아 읽어요. 대답이 길어지면 다음 질문은 넘겨도 괜찮아요." : "휴대폰은 내려두고, 서로를 보면서 하나씩 읽어주세요. 대답이 길어지면 다음 질문은 넘겨도 괜찮아요."}</div>
         {[
           couple ? ["위 · 처음의 우리", "번갈아 읽고, 둘 다 답해요", Q.talk.map(g)] : ["위 · 차 한 잔의 이야기", "자녀가 묻고 부모님이 답해요", Q.talk.map(g)],
-          couple ? ["가운데 · 우리의 주제곡", "LP 소파에서, 후보곡을 들으며 하나로 정해요", Q.lp.map(g)] : ["가운데 · 그 시절 노래", "LP 소파에서, 노래를 들으며", Q.lp.map(g)],
+          couple ? ["가운데 · 우리 사진첩 베스트", "LP 소파에서, 각자 고른 사진을 보여주며", Q.lp.map(g)] : ["가운데 · 그 시절 노래", "LP 소파에서, 노래를 들으며", Q.lp.map(g)],
           couple
             ? ["아래 · 영상 편지", "블루존에서, 휴대폰 화면이 차례를 안내해요", []]
             : ["아래 · 서로에게 묻는 시간", "블루존에서, 묻는 사람이 휴대폰을 들고 읽어요", (Q.interview as { who: string; q: string }[]).map((q) => `${q.who === "P" ? "자녀 → 부모님" : "부모님 → 자녀"}  ${g(q.q)}`)],

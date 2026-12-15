@@ -17,7 +17,7 @@ export type Room = "테이블" | "LP 소파" | "블루존" | "책상" | "마무�
 export type Scene = {
   id: string;
   room: Room;
-  kind: "door" | "intro" | "timer" | "photo" | "audio" | "video" | "cover" | "review" | "replay";
+  kind: "door" | "intro" | "timer" | "photo" | "audio" | "video" | "cover" | "review" | "replay" | "album";
   title: string;
   lines: string[];
   say?: string[];      // 장면이 열릴 때 진행자 (문장마다 쉬고 읽는다)
@@ -37,6 +37,7 @@ export type Scene = {
   cqs?: CQ[];
   topics?: boolean;
   autoStart?: boolean; // 안내 목소리가 끝나면 버튼 없이 활동 시작
+  moveLabel?: string;  // 이동 장면의 바로 시작 버튼 문구 (기본: 도착했어요)
   moveSec?: number;    // 장소를 옮기는 장면: 안내 후 이만큼 기다렸다가 자동 시작 (도착했어요로 바로 시작 가능)
   autoNext?: boolean;  // 시간이 되면 버튼 없이 다음 장면으로
   doneLabel?: string;  // 활동 중 버튼 문구 (기본: 다 했어요)
@@ -67,7 +68,7 @@ export function jo(w: string, p: string) {
 
 export const STUDIO = {
   price: "10만 원",
-  keepHours: 24,
+  keepHours: 72,    // 결과 페이지 보관 (지나면 사진·녹음·영상은 지우고 기록 json만 남긴다)
   totalMin: 60,     // 이 안에 반드시 끝난다
   clipSec: 150,     // 인터뷰 한 질문당 최대 2분 30초
   sub: "월 15,900원",
@@ -247,10 +248,11 @@ export const QUESTIONS_COUPLE = {
     "요즘 나한테 고마웠는데\n말 못 한 거 있어?",
   ],
   // 서로의 노래: 한 사람이 묻는 게 아니라, 한 화면의 이야깃거리에 둘 다 대답한다
+  // 우리 사진첩 베스트: 각자 사진첩에서 "상대는 잊었을 것 같은 우리 사진" 한 장
   lp: [
-    "각자의 후보곡,\n이 노래인 이유",
-    "둘 중 하나,\n더 우리 같은 노래는?",
-    "10년 뒤 이 노래를 들으면\n떠오를 오늘의 장면",
+    "각자 고른 사진,\n언제 어디였는지",
+    "사진 속 그날의 우리,\n지금이랑 달라진 것",
+    "다음에 같이 가서\n사진 찍고 싶은 곳, 그리고 이유",
   ],
   interview: [
     { who: "P", q: "{YOU|는} 모를 거야\n나만 아는 너의 귀여운 순간", starters: STARTERS },
@@ -323,19 +325,24 @@ export const SCENES_COUPLE: Scene[] = [
     qs: QUESTIONS_COUPLE.talk,
   },
   {
-    id: "lp", room: "LP 소파", kind: "audio", plan: 360, file: "lp", photo: "lp.jpg", music: "off", sheet: "질문지 가운데", cut: true, autoStart: true, moveSec: 40,
-    title: "LP 소파로 이동해요", lines: ["오늘, 우리의 주제곡을 하나 정해요", "선수 입장곡처럼, 우리 둘이 함께 입장할 때 나올 노래", "가는 동안 각자 후보곡을 한 곡씩 떠올려요", "노래는 {K|의} 휴대폰으로, 블루투스에서 FOSI AUDIO를 연결해요"],
-    say: ["이제, LP 소파로 이동할게요.", "오늘은, 우리의 주제곡을 하나 정해볼 거예요.", "야구 선수 입장곡처럼, 우리 둘이 함께 입장할 때 나올 노래요.", "가는 동안, 각자 후보곡을 한 곡씩 떠올려주세요.", "노래는 {K|의} 휴대폰으로, 블루투스에서 FOSI AUDIO를 연결하면 돼요."],
-    doSay: ["지금부터 녹음할게요."], topics: true,
+    id: "lp", room: "LP 소파", kind: "audio", plan: 300, file: "lp", photo: "lp.jpg", sheet: "질문지 가운데", cut: true, autoStart: true, moveSec: 120, moveLabel: "사진을 다 골랐어요",
+    title: "LP 소파로 이동해요", lines: ["이번엔 우리 사진첩 베스트를 골라요", "각자 휴대폰 사진첩에서", "상대는 잊었을 것 같은 우리 사진 한 장"],
+    say: ["이제, LP 소파로 이동할게요.", "이번엔, 각자 휴대폰 사진첩을 열어볼 거예요.", "우리 사진 중에, 상대는 잊었을 것 같은 한 장을 골라주세요."],
+    doSay: ["다 골랐다면, 지금부터 녹음할게요."], topics: true,
     // 녹음이 시작된 뒤 몇 초째에 진행자가 다음 순서를 알려준다
     cues: [
-      { at: 3, say: "먼저 {P|의} 후보곡부터 틀어볼까요? 이 노래인 이유도 같이요.", text: "{P|의} 후보곡\n이 노래인 이유" },
-      { at: 100, say: "이번엔 {K|의} 후보곡이에요.", text: "{K|의} 후보곡\n이 노래인 이유" },
-      { at: 200, say: "둘 중 어느 노래가 더 우리 같아요? 하나로 정해주세요.", text: "둘 중 하나\n더 우리 같은 노래는?" },
-      { at: 260, say: "정했다면, 제목을 크게 말하고 기록지 3번 칸에 적어주세요. 그리고 주제곡을 한 번 더 틀어볼까요?", text: "우리의 주제곡\n기록지 3번 칸에 적어요" },
-      { at: 310, say: "이 노래, 10년 뒤에 들으면 오늘의 어떤 장면이 떠오를까요?", text: "10년 뒤 이 노래를 들으면\n떠오를 오늘의 장면" },
+      { at: 3, say: "먼저 {P|가} 고른 사진부터 보여줄까요? 언제, 어디였는지도요.", text: "{P|가} 고른 사진\n언제, 어디였는지" },
+      { at: 90, say: "이번엔 {K|가} 고른 사진이에요.", text: "{K|가} 고른 사진\n언제, 어디였는지" },
+      { at: 180, say: "사진 속 그날의 우리, 지금이랑 뭐가 달라졌어요?", text: "사진 속 그날의 우리\n지금이랑 달라진 것" },
+      { at: 240, say: "마지막으로, 다음에 같이 가서 사진 찍고 싶은 곳이 있어요? 왜 거기예요?", text: "다음에 같이 가서\n사진 찍고 싶은 곳, 그리고 이유" },
     ],
     qs: QUESTIONS_COUPLE.lp,
+  },
+  {
+    // 고른 사진 두 장을 오늘의 기록(잡지)에 넣는다. 상대 사진은 상대 휴대폰으로 QR을 찍어 올린다
+    id: "album", room: "LP 소파", kind: "album", plan: 90, title: "우리 사진, 기록에 넣기",
+    lines: ["방금 고른 사진 두 장을", "오늘의 기록에 넣어요"],
+    say: ["방금 고른 사진 두 장을, 오늘의 기록에 넣을게요."],
   },
   {
     id: "interview", room: "블루존", kind: "video", plan: 600, photo: "bluezone.jpg", autoStart: true, moveSec: 90,
@@ -347,7 +354,7 @@ export const SCENES_COUPLE: Scene[] = [
   {
     id: "write", room: "책상", kind: "timer", plan: 240, photo: "desk.jpg", sheet: "기록지", autoStart: true, moveSec: 30, doneLabel: "다 썼어요",
     title: "책상으로 이동해요",
-    lines: ["덮어뒀던 기록지를 다시 열어요", "4번 칸에 오늘 새로 알게 된 너를 적고", "5번 칸에 짧은 편지를 써요"],
+    lines: ["덮어뒀던 기록지를 다시 열어요", "3번 칸에 오늘 새로 알게 된 너를 적고", "4번 칸에 짧은 편지를 써요"],
     say: ["이제, 책상으로 이동할게요.", "덮어뒀던 기록지를 다시 열어주세요.", "오늘 새로 알게 된 너를 적고, 짧은 편지를 써주세요."],
     doing: "오늘 새로 알게 된 너\n그리고 짧은 편지", after: "다 썼다면\n다음으로",
   },
@@ -375,8 +382,8 @@ export const SCENES_COUPLE: Scene[] = [
   { id: "replay", room: "마무리", kind: "replay", plan: 40, title: "처음의 약속", lines: [] },
   {
     id: "cover", room: "마무리", kind: "cover", plan: 120,
-    title: "오늘의 표지 찍기", lines: ["우리의 주제곡을 틀어두고", "휴대폰을 세워두고 둘이 나란히", "버튼을 누르면 5초 뒤에 찍혀요"],
-    say: ["마지막으로, 오늘의 표지를 찍을게요.", "아까 정한 우리의 주제곡을 틀어두고,", "휴대폰을 세워두고, 이번엔 웃으면서요."],
+    title: "오늘의 표지 찍기", lines: ["휴대폰을 세워두고 둘이 나란히", "버튼을 누르면 5초 뒤에 찍혀요"],
+    say: ["마지막으로, 오늘의 표지를 찍을게요.", "휴대폰을 세워두고, 이번엔 웃으면서요."],
   },
   {
     id: "review", room: "마무리", kind: "review", plan: 120, title: "오늘의 기록이 완성됐어요", lines: [],
@@ -402,7 +409,7 @@ export const DIARY: Record<Mode, Chapter[]> = {
     { t: "{WHEN}", text: "{P|과} {K|이} STUDIO HAP의 문을 열었어요.\n서로에게만 집중하고, 오글거려도 예쁜 말을 해주고,\n아껴둔 마음을 다 꺼내기로 한 날이었어요.", files: [{ key: "door", label: "문 앞에서, 첫 장" }, { key: "promise", label: "함께 읽은 약속" }] },
     { t: "서로에게 골라준 차", text: "상대에게 어울리는 차를 하나씩 골라주고,\n말없이 1분 바라본 뒤\n매일 보던 얼굴을 처음처럼 그렸어요.", files: [{ key: "drawing", label: "서로 그려준 얼굴" }] },
     { t: "처음의 우리", text: "처음 만난 날의 첫인상부터\n'이 사람이다' 싶었던 순간까지 되짚었어요.", files: [{ key: "talk", label: "처음의 우리" }] },
-    { t: "우리의 주제곡", text: "각자 후보곡을 한 곡씩 틀어보고\n둘이 등장할 때 나올\n우리의 주제곡을 정했어요.", files: [{ key: "lp", label: "서로의 노래와 이야기" }] },
+    { t: "우리 사진첩 베스트", text: "각자 사진첩을 뒤져\n상대는 잊었을 것 같은\n우리 사진을 한 장씩 꺼냈어요.", files: [{ key: "album-1", label: "{P|가} 고른 우리 사진" }, { key: "album-2", label: "{K|가} 고른 우리 사진" }, { key: "lp", label: "사진 속 그날 이야기" }] },
     { t: "서로에게 남긴 영상 편지", text: "만나고 나서 달라진 나와\n앞으로 되고 싶은 나를 영상으로 남기고,\n1년 뒤의 우리를 함께 그렸어요.", files: [{ key: "interview-", label: "영상 편지", prefix: true }] },
     { t: "마주 보고 읽은 편지", text: "처음 덮어뒀던 한 문장 아래\n오늘 새로 알게 된 너를 덧붙여\n눈을 보며 읽어주었어요.", files: [{ key: "letter-read", label: "서로에게 읽어준 편지" }, { key: "letter", label: "두 사람의 기록지" }] },
   ],
