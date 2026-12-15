@@ -107,6 +107,27 @@ function pickMime(video: boolean) {
 }
 
 // 녹음·녹화 (뒤 카메라도 쓸 수 있게 스튜디오용으로 따로 둔다)
+// 카메라·마이크를 한 번만 열고 끝까지 재사용한다 (녹음·촬영마다 권한을 다시 묻지 않게)
+const shared: { audio?: MediaStreamTrack; video?: MediaStreamTrack; facing?: "user" | "environment" } = {};
+const isLive = (t?: MediaStreamTrack) => !!t && t.readyState === "live";
+async function media(o: { audio?: boolean; video?: boolean; facing?: "user" | "environment" }): Promise<MediaStream> {
+  const facing = o.facing || "user";
+  const needA = !!o.audio && !isLive(shared.audio);
+  const needV = !!o.video && (!isLive(shared.video) || shared.facing !== facing);
+  if (needA || needV) {
+    if (needV && shared.video) shared.video.stop(); // 카메라 방향을 바꿀 때만 새로 연다
+    const s = await navigator.mediaDevices.getUserMedia({
+      ...(needA ? { audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } } : {}),
+      ...(needV ? { video: { facingMode: facing, width: { ideal: 1080 }, height: { ideal: 1440 } } } : {}),
+    });
+    if (needA) shared.audio = s.getAudioTracks()[0];
+    if (needV) { shared.video = s.getVideoTracks()[0]; shared.facing = facing; }
+  }
+  return new MediaStream([...(o.audio && shared.audio ? [shared.audio] : []), ...(o.video && shared.video ? [shared.video] : [])]);
+}
+
+function releaseMedia() { shared.audio?.stop(); shared.video?.stop(); shared.audio = shared.video = undefined; }
+
 function useRec() {
   const [on, setOn] = useState(false);
   const [sec, setSec] = useState(0);
@@ -115,15 +136,12 @@ function useRec() {
   const chunks = useRef<Blob[]>([]);
   const timer = useRef<any>(null);
   const live = useRef<MediaStream | null>(null);
-  useEffect(() => () => { clearInterval(timer.current); live.current?.getTracks().forEach((t) => t.stop()); }, []);
+  useEffect(() => () => { clearInterval(timer.current); try { rec.current?.state === "recording" && rec.current.stop(); } catch {} }, []);
 
   async function start(video: boolean, facing: "user" | "environment", limit: number, onDone: (b: Blob | null, auto: boolean) => void) {
     hush();
     if (musicOn) duckAmbient(1);
-    const st = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true },
-      ...(video ? { video: { facingMode: facing, width: { ideal: 720 }, height: { ideal: 960 } } } : {}),
-    });
+    const st = await media({ audio: true, video, facing });
     live.current = st;
     setStream(st);
     const mime = pickMime(video);
@@ -134,8 +152,7 @@ function useRec() {
     r.onstop = () => {
       clearInterval(timer.current);
       const b = new Blob(chunks.current, { type: r.mimeType || mime || (video ? "video/webm" : "audio/webm") });
-      st.getTracks().forEach((t) => t.stop());
-      setStream(null); setOn(false);
+      setStream(null); setOn(false); // 트랙은 끄지 않는다 (다음 녹음에서 재사용)
       onDone(b.size ? b : null, auto);
     };
     rec.current = r;
@@ -207,6 +224,8 @@ function Welcome({ mode, onStart }: { mode: Mode; onStart: (r: Run) => void }) {
   const [err, setErr] = useState("");
   const years = Array.from({ length: 41 }, (_, i) => 1940 + i);
   useEffect(() => {
+    // 카카오톡 안에서 열면 촬영·녹음마다 권한을 다시 물어서, 기본 브라우저(사파리 등)로 다시 연다
+    if (/KAKAOTALK/i.test(navigator.userAgent)) { location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href); return; }
     const c = new URLSearchParams(location.search).get("c");
     if (c) { setCode(c); setFromLink(true); }
   }, []);
@@ -216,7 +235,7 @@ function Welcome({ mode, onStart }: { mode: Mode; onStart: (r: Run) => void }) {
     unlockSound(); startAmbient(); // 배경음은 시작부터 잔잔하게
     setBusy(true); setErr("");
     // 카메라·마이크 권한을 여기서 한 번에 받아둔다 (녹음·촬영 도중 팝업이 뜨지 않게)
-    try { const s = await navigator.mediaDevices.getUserMedia({ audio: true, video: { facingMode: "user" } }); s.getTracks().forEach((t) => t.stop()); }
+    try { await media({ audio: true, video: true, facing: "user" }); }
     catch (e: any) { if (e?.name === "NotAllowedError") { setBusy(false); return setErr("카메라와 마이크를 허용해야 기록을 남길 수 있어요. 브라우저 설정에서 허용해주세요"); } }
     const setup: Setup = { mode, parent: parent.trim(), kid: kid.trim(), visit, ...(!couple && birth ? { birth: Number(birth) } : {}) };
     const r: Run = { sid: crypto.randomUUID(), code: code.trim(), setup, idx: 0, t0: Date.now(), log: {} };
@@ -581,20 +600,18 @@ function Photo({ run, file, cam, onNext }: { run: Run; file: string; cam?: "user
     let off = false;
     (async () => {
       try {
-        st.current?.getTracks().forEach((t) => t.stop());
-        const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1440 }, height: { ideal: 1920 } } });
-        if (off) { s.getTracks().forEach((t) => t.stop()); return; }
+        const s = await media({ video: true, facing });
+        if (off) return;
         st.current = s; if (vid.current) vid.current.srcObject = s;
       } catch { setNoCam(true); }
     })();
     return () => { off = true; };
   }, [facing]);
-  useEffect(() => () => st.current?.getTracks().forEach((t) => t.stop()), []);
   useEffect(() => { if (!url && vid.current && st.current) vid.current.srcObject = st.current; }, [url]); // 다시 찍기
 
   async function save(b: Blob) {
     setBusy(true); setErr("");
-    try { await put(run, file, b); st.current?.getTracks().forEach((t) => t.stop()); setTimeout(onNext, 900); }
+    try { await put(run, file, b); setTimeout(onNext, 900); }
     catch (e: any) { setErr(e.message); setBusy(false); }
   }
   function shoot() {
@@ -1018,14 +1035,13 @@ function Cover({ run, door, onNext }: { run: Run; door?: boolean; onNext: () => 
 
   async function open() {
     try {
-      st.current?.getTracks().forEach((t) => t.stop());
-      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1080 }, height: { ideal: 1440 } } });
+      const s = await media({ video: true, facing });
       st.current = s;
       if (vid.current) vid.current.srcObject = s;
     } catch { setErr("카메라를 쓸 수 있게 허용해주세요"); }
   }
   useEffect(() => { open(); }, [facing]);
-  useEffect(() => () => st.current?.getTracks().forEach((t) => t.stop()), []);
+
 
   function countdown() {
     hush(); unlockSound();
@@ -1056,7 +1072,7 @@ function Cover({ run, door, onNext }: { run: Run; door?: boolean; onNext: () => 
   async function save() {
     if (!shot) return;
     setBusy(true); setErr("");
-    try { await put(run, door ? "door" : "cover", shot.blob); st.current?.getTracks().forEach((t) => t.stop()); onNext(); }
+    try { await put(run, door ? "door" : "cover", shot.blob); onNext(); }
     catch (e: any) { setErr(e.message); setBusy(false); }
   }
 
@@ -1109,6 +1125,7 @@ function Review({ run, onNext }: { run: Run; onNext: () => void }) {
     setBusy(true);
     const minutes = Math.round((Date.now() - run.t0) / 60000);
     try {
+      releaseMedia(); // 끝났으니 카메라·마이크를 끈다
       await put(run, "diary", json({ t0: run.t0, end: Date.now(), minutes, log: run.log }));
       if (!skip) {
         if (voice) await put(run, "review-voice", voice);
