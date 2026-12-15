@@ -854,8 +854,8 @@ function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext
   const n = `interview-${qi + 1}`;
   const soloKeys = items.map((x, i) => (x.who !== "both" ? `interview-${i + 1}` : "")).filter(Boolean);
   // 테스트 스위치: 링크 뒤에 &v=together → 자리를 비우지 않고 서로 찍어주기 (같이 보기 없음)
-  // 기본: 나란히 앉아 한 사람씩 (상대는 옆에서 듣는다). 링크 뒤에 &v=secret → 자리를 비우고 몰래 남긴 뒤 같이 보기
-  const [together] = useState(() => { try { return new URLSearchParams(location.search).get("v") !== "secret"; } catch { return true; } });
+  // 기본: 한 사람이 입구 쪽에서 기다리는 동안 몰래 남기고, 마지막에 같이 보기. 링크 뒤에 &v=together → 나란히 앉아서
+  const [together] = useState(() => { try { return new URLSearchParams(location.search).get("v") === "together"; } catch { return false; } });
 
   useEffect(() => {
     if (step === "away") {

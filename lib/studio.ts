@@ -238,7 +238,7 @@ export const SID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
    커플 버전 — /couple  (결혼을 앞두었거나 미래를 진지하게 생각하는 두 사람)
    {P} = 신청한 사람 이름, {K} = 상대 이름. 이름 뒤 조사는 {P|이}처럼 쓴다
    ===================================================================== */
-const STARTERS = ["그날 나는…", "그때 네가…", "그래서 지금 나는…"];
+const STARTERS = ["너는 모르겠지만…", "그럴 때마다 나는…", "그래서 말인데…"];
 
 export const QUESTIONS_COUPLE = {
   talk: [
@@ -253,8 +253,8 @@ export const QUESTIONS_COUPLE = {
     "10년 뒤 이 노래를 들으면\n떠오를 오늘의 장면",
   ],
   interview: [
-    { who: "P", q: "{YOU|는} 모를 거야\n네 덕분에 괜찮아졌던 날 하나", starters: STARTERS },
-    { who: "K", q: "{YOU|는} 모를 거야\n네 덕분에 괜찮아졌던 날 하나", starters: STARTERS },
+    { who: "P", q: "{YOU|는} 모를 거야\n나만 아는 너의 귀여운 순간", starters: STARTERS },
+    { who: "K", q: "{YOU|는} 모를 거야\n나만 아는 너의 귀여운 순간", starters: STARTERS },
     { who: "both", q: "1년 뒤 오늘\n우리 뭐 하고 있을까?" },
   ] as CQ[],
 };
@@ -306,8 +306,8 @@ export const SCENES_COUPLE: Scene[] = [
   {
     // 차를 우려만 두고 마실 틈이 없었다 → 그림을 바꿔 보며 차 한 모금
     id: "tea-talk", room: "테이블", kind: "timer", plan: 150, fixed: true, autoStart: true, doneLabel: "다음으로",
-    title: "차 한 모금", lines: ["이제 차 한 모금 마시면서", "서로의 그림을 바꿔 보고", "그 차를 왜 골랐는지 말해줘요"],
-    say: ["이제 차 한 모금 마시면서, 서로의 그림을 바꿔 볼까요?", "그 차를 왜 골랐는지도, 말해주세요."],
+    title: "차 한 모금", lines: ["이제 차 한 모금 마시면서", "서로의 그림을 바꿔 봐요", "그림 속 나, 닮았어요?"],
+    say: ["이제 차 한 모금 마시면서, 서로의 그림을 바꿔 볼까요?", "그림 속 나, 닮았어요?"],
     doing: "차 한 모금\n그림을 바꿔 보며", after: "충분히 이야기했다면\n다음으로",
     afterSay: ["이야기가 이어진다면, 조금 더 나눠도 괜찮아요."],
   },
@@ -340,8 +340,8 @@ export const SCENES_COUPLE: Scene[] = [
   {
     id: "interview", room: "블루존", kind: "video", plan: 600, photo: "bluezone.jpg", autoStart: true, moveSec: 90,
     title: "블루존으로 이동해요",
-    lines: ["이번엔 서로에게 영상 편지를 남기는 시간이에요", "휴대폰을 거치대에 세우고 나란히 앉아요", "한 사람씩 말하고, 마지막은 둘이 함께 찍어요"],
-    say: ["이제, 블루존으로 이동할게요.", "이번엔, 서로에게 영상 편지를 남기는 시간이에요.", "휴대폰을 거치대에 세우고, 나란히 앉아주세요."],
+    lines: ["이번엔 서로에게 영상 편지를 남기는 시간이에요", "한 사람씩 몰래 남기고, 마지막은 둘이 함께 찍어요", "휴대폰을 거치대에 세워주세요"],
+    say: ["이제, 블루존으로 이동할게요.", "이번엔, 한 사람씩 서로 몰래 영상 편지를 남길 거예요.", "휴대폰을, 거치대에 세워주세요."],
     cqs: QUESTIONS_COUPLE.interview,
   },
   {
