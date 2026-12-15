@@ -531,7 +531,7 @@ function Hourglass({ v, light }: { v: number; light?: boolean }) {
   const wood = light ? "#8A5A3C" : "#B9784F";
   const topH = 58 * (1 - p), botH = 54 * p;
   return (
-    <svg viewBox="0 0 140 200" style={{ width: 120, margin: "0 0 28px", animation: "studioFade 2s ease .3s both" }}>
+    <svg viewBox="0 0 140 200" style={{ width: 120, display: "block", margin: "0 auto 28px", animation: "studioFade 2s ease .3s both" }}>
       <defs>
         <clipPath id="hgTop"><path d="M30 22 H110 C110 60 76 84 72 98 H68 C64 84 30 60 30 22 Z" /></clipPath>
         <clipPath id="hgBot"><path d="M68 102 H72 C76 116 110 140 110 178 H30 C30 140 64 116 68 102 Z" /></clipPath>
