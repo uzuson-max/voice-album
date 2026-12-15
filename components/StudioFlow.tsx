@@ -511,7 +511,7 @@ function TimerDo({ scene, run, sec, onNext }: { scene: Scene; run: Run; sec: num
       <Bar v={1 - Math.max(0, left) / total} dark={!over} />
       <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
         {!scene.fixed && <button style={{ ...S.ghost, flex: 1, marginBottom: 0, color: "inherit", borderColor: over ? "var(--line)" : "rgba(255,255,255,.25)" }} onClick={() => { rang.current = false; setTotal(total + 180); }}>3분 더</button>}
-        <button style={{ ...S.btn, flex: 2, marginBottom: 0 }} onClick={onNext}>{over ? "다음으로" : "다 했어요"}</button>
+        <button style={{ ...S.btn, flex: 2, marginBottom: 0 }} onClick={onNext}>{over ? (scene.doneLabel || "다음으로") : (scene.doneLabel || "다 했어요")}</button>
       </div>
     </div>
   );
