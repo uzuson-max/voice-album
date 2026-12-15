@@ -249,7 +249,7 @@ export const QUESTIONS_COUPLE = {
   // 서로의 노래: 한 사람이 묻는 게 아니라, 한 화면의 이야깃거리에 둘 다 대답한다
   lp: [
     "이 노래를 고른 이유",
-    "우리 만나기 전의 나,\n자기소개 해보기",
+    "이 노래를 들으면\n떠오르는 우리 장면",
   ],
   interview: [
     { who: "P", q: "{YOU} 만나고 나서\n나는 뭐가 달라졌을까?\n그리고 앞으로는\n어떤 사람이 되고 싶어?", starters: STARTERS },
@@ -315,8 +315,8 @@ export const SCENES_COUPLE: Scene[] = [
   },
   {
     id: "lp", room: "LP 소파", kind: "audio", plan: 300, file: "lp", photo: "lp.jpg", music: "off", sheet: "질문지 가운데", cut: true, autoStart: true, moveSec: 30,
-    title: "LP 소파로 이동해요", lines: ["지금 서로한테 들려주고 싶은 노래", "한 곡씩 틀어줘요", "노래를 들으며, 아래 이야기에 둘 다 대답해요"],
-    say: ["이제, LP 소파로 이동할게요.", "지금 서로한테 들려주고 싶은 노래를, 한 곡씩 틀어주세요."],
+    title: "LP 소파로 이동해요", lines: ["우리를 떠올리게 하는 노래, 한 곡씩 틀어줘요", "노래는 {K|의} 휴대폰으로 틀어요", "블루투스에서 FOSI AUDIO를 연결하면 스피커로 나와요", "소리는 작게, 이야기가 잘 들리게요"],
+    say: ["이제, LP 소파로 이동할게요.", "우리를 떠올리게 하는 노래를, 한 곡씩 틀어볼 거예요.", "노래는 {K|의} 휴대폰으로 틀어주세요.", "블루투스에서 FOSI AUDIO를 연결하면, 스피커로 들을 수 있어요."],
     doSay: ["노래를 들으며, 둘 다 하나씩 이야기해보세요.", "지금부터 녹음할게요."], topics: true,
     qs: QUESTIONS_COUPLE.lp,
   },
@@ -372,7 +372,7 @@ export const DIARY: Record<Mode, Chapter[]> = {
     { t: "{WHEN}", text: "{P|과} {K|이} STUDIO HAP의 문을 열었어요.\n서로에게만 집중하고, 오글거려도 예쁜 말을 해주고,\n아껴둔 마음을 다 꺼내기로 한 날이었어요.", files: [{ key: "door", label: "문 앞에서, 첫 장" }, { key: "promise", label: "함께 읽은 약속" }] },
     { t: "서로에게 골라준 차", text: "상대에게 어울리는 차를 하나씩 골라주고,\n말없이 1분 바라본 뒤\n매일 보던 얼굴을 처음처럼 그렸어요.", files: [{ key: "drawing", label: "서로 그려준 얼굴" }] },
     { t: "처음의 우리", text: "처음 만난 날의 첫인상부터\n'이 사람이다' 싶었던 순간까지 되짚었어요.", files: [{ key: "talk", label: "처음의 우리" }] },
-    { t: "서로의 노래", text: "지금 서로에게 들려주고 싶은 노래를\n한 곡씩 틀어주었어요.", files: [{ key: "lp", label: "서로의 노래와 이야기" }] },
+    { t: "우리의 노래", text: "우리를 떠올리게 하는 노래를\n한 곡씩 틀어주었어요.", files: [{ key: "lp", label: "서로의 노래와 이야기" }] },
     { t: "서로에게 남긴 영상 편지", text: "만나고 나서 달라진 나와\n앞으로 되고 싶은 나를 영상으로 남기고,\n1년 뒤의 우리를 함께 그렸어요.", files: [{ key: "interview-", label: "영상 편지", prefix: true }] },
     { t: "마주 보고 읽은 편지", text: "처음 덮어뒀던 한 문장 아래\n오늘 새로 알게 된 너를 덧붙여\n눈을 보며 읽어주었어요.", files: [{ key: "letter-read", label: "서로에게 읽어준 편지" }, { key: "letter", label: "두 사람의 기록지" }] },
   ],
