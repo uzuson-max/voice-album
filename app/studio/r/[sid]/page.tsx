@@ -2,6 +2,7 @@
 // 체험 결과 — 그날 하루를 순서대로 엮은 기록 (가족·커플 공용, 24시간 동안만 열림)
 // 장(章) 문장은 lib/studio.ts 의 DIARY, 마지막 예고는 NEXT 에서 바꾼다
 import { useEffect, useState } from "react";
+import { zip } from "fflate";
 import { STUDIO, DIARY, NEXT, recordName, seasonLabel, nextSeason, coverTitle, fill, type Setup } from "@/lib/studio";
 
 type F = { name: string; mime: string; url: string; download: string };
@@ -12,6 +13,7 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
   const [now, setNow] = useState(Date.now());
   const [phone, setPhone] = useState("");
   const [sent, setSent] = useState(false);
+  const [pack, setPack] = useState(""); // 한 권으로 묶는 중 진행 문구
 
   useEffect(() => {
     fetch(`/api/studio/${params.sid}`).then(async (r) => {
@@ -42,17 +44,67 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
   const mins = Math.max(0, Math.floor(((d.expiresAt - now) % 3600_000) / 60_000));
   const nx = nextSeason(sd);
   let n = 0;
+  const chapters = DIARY[mode].map((ch) => {
+    const items = ch.files.flatMap((x) => x.prefix
+      ? d.files.filter((y) => base(y.name).startsWith(x.key)).sort((a, b) => a.name.localeCompare(b.name)).map((y, i) => ({ file: y, label: `${x.label} ${i + 1}` }))
+      : d.files.filter((y) => base(y.name) === x.key).map((y) => ({ file: y, label: f(x.label) })));
+    return { t: ch.t === "{WHEN}" ? when : ch.t, text: f(ch.text), items, keep: items.length > 0 || ch.t === "{WHEN}" };
+  }).filter((c) => c.keep);
+
+  // 오늘의 기록 한 권: 잡지 페이지(index.html) + 사진·녹음·영상을 하나의 파일로 묶어 내려받는다
+  async function download() {
+    try {
+      const out: Record<string, [Uint8Array, { level: 0 }]> = {};
+      const all = [...(cover ? [{ file: cover, label: "표지" }] : []), ...chapters.flatMap((c) => c.items)];
+      let i = 0;
+      for (const it of all) {
+        i += 1; setPack(`기록을 묶는 중… ${i} / ${all.length}`);
+        const buf = new Uint8Array(await (await fetch(it.file.url)).arrayBuffer());
+        out[`media/${it.file.name}`] = [buf, { level: 0 }];
+      }
+      const esc = (t: string) => t.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!)).replace(/\n/g, "<br>");
+      const tag = (x: F) => {
+        const src = `media/${x.name}`;
+        if (x.mime.startsWith("image/") || /\.(jpe?g|png)$/.test(x.name)) return `<img src="${src}">`;
+        if (x.mime.startsWith("video/") || x.name.startsWith("interview-")) return `<video src="${src}" controls playsinline></video>`;
+        return `<audio src="${src}" controls></audio>`;
+      };
+      const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(recordName(setup))}</title>
+<style>body{margin:0;background:#EFE8DE;color:#2E2A27;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}main{max-width:480px;margin:0 auto;padding:24px 20px 60px}
+.eb{font-size:12px;letter-spacing:.14em;color:#A8582F;font-weight:700}.t{font-family:serif;font-size:24px;font-weight:600;margin:6px 0 0}
+.ch{margin:40px 0 14px}.n{font-size:13px;font-weight:700;color:#A8582F;margin-right:8px}.w{font-size:13px;color:#7A6F66;font-weight:600}
+.ch p{font-family:serif;font-size:19px;line-height:1.8;font-weight:600;margin:8px 0 0}.card{background:#FBF7F1;border:1px solid #DDD3C6;border-radius:16px;padding:14px;margin-bottom:12px}
+.lb{font-size:13px;font-weight:700;color:#7A6F66;margin-bottom:10px}img,video{width:100%;border-radius:10px;display:block}audio{width:100%}.cv img{border-radius:6px;box-shadow:0 18px 40px rgba(47,43,40,.25)}</style></head><body><main>
+${cover ? `<div class="cv">${tag(cover)}</div>` : ""}
+<div style="text-align:center;margin:26px 0 0"><div class="eb">우리집 레코드 · ${esc(seasonLabel(sd))}</div><div class="t">${esc(recordName(setup))}</div></div>
+${chapters.map((c, k) => `<div class="ch"><span class="n">${String(k + 1).padStart(2, "0")}</span><span class="w">${esc(c.t)}</span><p>${esc(c.text)}</p></div>${c.items.map((it) => `<div class="card"><div class="lb">${esc(it.label)}</div>${tag(it.file)}</div>`).join("")}`).join("\n")}
+<div style="text-align:center;margin:44px 0 10px"><div class="eb">${esc(recordName(setup))} · 끝</div></div></main></body></html>`;
+      out["우리의 기록.html"] = [new TextEncoder().encode(html), { level: 0 }];
+      setPack("파일을 만드는 중…");
+      const data: Uint8Array = await new Promise((ok, no) => zip(out as any, (e, z) => (e ? no(e) : ok(z))));
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([data as BlobPart], { type: "application/zip" }));
+      a.download = `${recordName(setup)} ${sd.toISOString().slice(0, 10)}.zip`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setPack("");
+    } catch { setPack("묶는 데 실패했어요. 와이파이를 확인하고 다시 눌러주세요"); }
+  }
+  const DL = (
+    <div style={{ margin: "18px 0 0" }}>
+      <button style={S.btn} disabled={!!pack && pack.startsWith("기록") || pack.startsWith("파일")} onClick={download}>{pack && !pack.startsWith("묶는 데") ? pack : "오늘의 기록, 한 권으로 내려받기"}</button>
+      <p style={{ ...S.p, fontSize: 13, textAlign: "center", margin: "8px 0 0" }}>{pack.startsWith("묶는 데") ? pack : "사진·녹음·영상과 오늘의 이야기가 한 파일에 담겨요. 압축을 풀고 '우리의 기록'을 열면 이 페이지 그대로 볼 수 있어요"}</p>
+    </div>
+  );
 
   return (
     <div style={{ background: "var(--ground)", minHeight: "100vh" }}>
       <div style={{ position: "sticky", top: 0, zIndex: 5, background: "var(--rose-tint)", color: "var(--rose-ink)", fontSize: 13, textAlign: "center", padding: "9px 0", fontWeight: 600 }}>
-        {hours}시간 {mins}분 뒤에 사라져요 · 필요한 건 지금 내려받아 주세요
+        {hours}시간 {mins}분 뒤에 사라져요 · 지금 한 권으로 내려받아 주세요
       </div>
       <div style={S.page}>
         {cover ? (
           <div style={{ margin: "6px 0 8px" }}>
             <img src={cover.url} alt="표지" style={{ width: "100%", borderRadius: 6, display: "block", boxShadow: "0 18px 40px rgba(47,43,40,.25)" }} />
-            <a href={cover.download} style={S.dl}>표지 내려받기</a>
           </div>
         ) : <h1 style={{ ...S.h1, marginTop: 30 }}>{coverTitle(setup)}</h1>}
 
@@ -60,17 +112,14 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
           <div style={S.eyebrow}>우리집 레코드 · {seasonLabel(sd)}</div>
           <div style={{ fontFamily: "var(--serif)", fontSize: 24, fontWeight: 600, marginTop: 6 }}>{recordName(setup)}</div>
         </div>
+        {DL}
 
-        {DIARY[mode].map((ch) => {
-          const items = ch.files.flatMap((x) => x.prefix
-            ? d.files.filter((y) => base(y.name).startsWith(x.key)).sort((a, b) => a.name.localeCompare(b.name)).map((y, i) => ({ file: y, label: `${x.label} ${i + 1}` }))
-            : d.files.filter((y) => base(y.name) === x.key).map((y) => ({ file: y, label: f(x.label) })));
-          if (!items.length && ch.t !== "{WHEN}") return null; // 남긴 게 없는 장은 건너뛴다 (예: LP를 건너뛴 날)
-          n += 1;
+        {chapters.map((c) => {
+          n += 1; // 남긴 게 없는 장은 건너뛴다 (예: LP를 건너뛴 날)
           return (
-            <div key={ch.t}>
-              <Chapter n={String(n).padStart(2, "0")} t={ch.t === "{WHEN}" ? when : ch.t} text={f(ch.text)} />
-              {items.map((it) => <Item key={it.file.name} f={it.file} label={it.label} />)}
+            <div key={c.t}>
+              <Chapter n={String(n).padStart(2, "0")} t={c.t} text={c.text} />
+              {c.items.map((it) => <Item key={it.file.name} f={it.file} label={it.label} />)}
             </div>
           );
         })}
@@ -82,6 +131,7 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
           </div>
           <p style={{ ...S.p, marginTop: 14 }}>다음 기록은 {nx}에 만나요<br />{NEXT[mode].hint(setup)}</p>
         </div>
+        {DL}
 
         <div style={{ background: "var(--charcoal)", color: "#FBF5EE", borderRadius: 18, padding: 24, marginTop: 36 }}>
           <div style={{ fontSize: 12, letterSpacing: ".14em", color: "var(--ochre-hi)", fontWeight: 700 }}>집에서 이어가기</div>
@@ -126,7 +176,6 @@ function Item({ f, label }: { f: F; label: string }) {
       {img ? <img src={f.url} alt="" style={{ width: "100%", borderRadius: 10, display: "block" }} />
         : video ? <video src={f.url} controls playsInline preload="metadata" style={{ width: "100%", borderRadius: 10, background: "#000" }} />
         : <audio src={f.url} controls preload="metadata" style={{ width: "100%" }} />}
-      <a href={f.download} style={S.dl}>내려받기</a>
     </div>
   );
 }

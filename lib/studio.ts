@@ -68,7 +68,7 @@ export function jo(w: string, p: string) {
 export const STUDIO = {
   price: "10만 원",
   keepHours: 24,
-  totalMin: 55,     // 이 안에 반드시 끝난다
+  totalMin: 60,     // 이 안에 반드시 끝난다
   clipSec: 150,     // 인터뷰 한 질문당 최대 2분 30초
   sub: "월 15,900원",
   naverReview: "",  // HAP 네이버플레이스 리뷰 쓰기 주소 — 넣으면 후기 뒤에 버튼이 생긴다
@@ -238,7 +238,7 @@ export const SID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
    커플 버전 — /couple  (결혼을 앞두었거나 미래를 진지하게 생각하는 두 사람)
    {P} = 신청한 사람 이름, {K} = 상대 이름. 이름 뒤 조사는 {P|이}처럼 쓴다
    ===================================================================== */
-const STARTERS = ["예전의 나는…", "너 만나고 나서…", "앞으로는…"];
+const STARTERS = ["그날 나는…", "그때 네가…", "그래서 지금 나는…"];
 
 export const QUESTIONS_COUPLE = {
   talk: [
@@ -248,12 +248,13 @@ export const QUESTIONS_COUPLE = {
   ],
   // 서로의 노래: 한 사람이 묻는 게 아니라, 한 화면의 이야깃거리에 둘 다 대답한다
   lp: [
-    "내 후보곡,\n이 노래인 이유",
-    "둘 중 하나,\n우리의 주제곡은?",
+    "각자의 후보곡,\n이 노래인 이유",
+    "둘 중 하나,\n더 우리 같은 노래는?",
+    "10년 뒤 이 노래를 들으면\n떠오를 오늘의 장면",
   ],
   interview: [
-    { who: "P", q: "{YOU} 만나고 나서\n나는 뭐가 달라졌을까?\n그리고 앞으로는\n어떤 사람이 되고 싶어?", starters: STARTERS },
-    { who: "K", q: "{YOU} 만나고 나서\n나는 뭐가 달라졌을까?\n그리고 앞으로는\n어떤 사람이 되고 싶어?", starters: STARTERS },
+    { who: "P", q: "{YOU|는} 모를 거야\n네 덕분에 괜찮아졌던 날 하나", starters: STARTERS },
+    { who: "K", q: "{YOU|는} 모를 거야\n네 덕분에 괜찮아졌던 날 하나", starters: STARTERS },
     { who: "both", q: "1년 뒤 오늘\n우리 뭐 하고 있을까?" },
   ] as CQ[],
 };
@@ -290,7 +291,7 @@ export const SCENES_COUPLE: Scene[] = [
     afterSay: ["어땠어요?", "이제, 방금 바라본 얼굴을 그려볼 거예요."],
   },
   {
-    id: "draw", room: "테이블", kind: "timer", plan: 360, art: "draw", sheet: "기록지", autoStart: true,
+    id: "draw", room: "테이블", kind: "timer", plan: 300, art: "draw", sheet: "기록지", autoStart: true,
     title: "서로의 얼굴 그려주기",
     lines: ["기록지 가운데 칸에 서로의 얼굴을 그려요", "매일 보던 얼굴이지만,", "오늘은 작은 점 하나까지 천천히 본다고 생각해보는 거예요"],
     say: ["기록지 가운데 칸에, 서로의 얼굴을 그려요.", "매일 보던 얼굴이지만, 오늘은 작은 점 하나까지 천천히 본다고 생각해보는 거예요."],
@@ -299,8 +300,16 @@ export const SCENES_COUPLE: Scene[] = [
       { at: 0, say: "먼저, 얼굴형부터 그려볼까요?", text: "먼저\n얼굴형부터 그려볼까요" },
       { at: 70, say: "오늘 어떻게 머리를 하고 나왔는지도, 한번 볼까요?", text: "오늘은 어떤 머리를\n하고 나왔나요" },
       { at: 150, say: "이제 눈, 코, 입을, 천천히 보면서 그려봐요.", text: "눈, 코, 입을\n천천히 보면서" },
-    ], after: "다 그렸다면\n그림을 바꿔 보여주세요", doneLabel: "다 그렸어요",
-    afterSay: ["다 그렸다면, 그림을 바꿔 볼까요?", "그 차를 왜 골랐는지도, 말해주세요."],
+    ], after: "다 그렸다면\n펜을 내려놓아요", doneLabel: "다 그렸어요",
+    afterSay: ["다 그렸다면, 펜을 내려놓아 주세요."],
+  },
+  {
+    // 차를 우려만 두고 마실 틈이 없었다 → 그림을 바꿔 보며 차 한 모금
+    id: "tea-talk", room: "테이블", kind: "timer", plan: 150, fixed: true, autoStart: true, doneLabel: "다음으로",
+    title: "차 한 모금", lines: ["이제 차 한 모금 마시면서", "서로의 그림을 바꿔 보고", "그 차를 왜 골랐는지 말해줘요"],
+    say: ["이제 차 한 모금 마시면서, 서로의 그림을 바꿔 볼까요?", "그 차를 왜 골랐는지도, 말해주세요."],
+    doing: "차 한 모금\n그림을 바꿔 보며", after: "충분히 이야기했다면\n다음으로",
+    afterSay: ["이야기가 이어진다면, 조금 더 나눠도 괜찮아요."],
   },
   {
     id: "hands", room: "테이블", kind: "photo", plan: 90, file: "drawing", cam: "environment",
@@ -308,23 +317,31 @@ export const SCENES_COUPLE: Scene[] = [
     say: ["서로의 그림을 나란히 놓고, 한 장 찍어주세요."],
   },
   {
-    id: "talk", room: "테이블", kind: "audio", plan: 360, file: "talk", sheet: "질문지 맨 위 칸", autoStart: true,
+    id: "talk", room: "테이블", kind: "audio", plan: 300, file: "talk", sheet: "질문지 맨 위 칸", autoStart: true,
     title: "처음의 우리", lines: ["질문지 맨 위 칸의 질문을", "한 사람씩 번갈아 읽고", "둘 다 대답해요"],
     say: ["이번엔, 처음의 우리를 떠올려볼게요.", "질문지 맨 위 칸의 질문을, 한 사람씩 번갈아 읽고, 둘 다 대답해주세요.", "지금부터 녹음할게요. 휴대폰은 내려두세요."],
     qs: QUESTIONS_COUPLE.talk,
   },
   {
-    id: "lp", room: "LP 소파", kind: "audio", plan: 300, file: "lp", photo: "lp.jpg", music: "off", sheet: "질문지 가운데", cut: true, autoStart: true, moveSec: 30,
-    title: "LP 소파로 이동해요", lines: ["오늘, 우리의 주제곡을 하나 정해요", "선수 입장곡처럼, 우리 둘이 등장할 때 나올 노래", "각자 후보곡을 한 곡씩 틀어보고, 하나로 정해요", "정해지면 기록지 3번 칸에 제목을 적어요", "노래는 {K|의} 휴대폰으로, 블루투스에서 FOSI AUDIO를 연결해요"],
-    say: ["이제, LP 소파로 이동할게요.", "오늘은, 우리의 주제곡을 하나 정해볼 거예요.", "야구 선수 입장곡처럼, 우리 둘이 등장할 때 나올 노래요.", "각자 후보곡을 한 곡씩 틀어보고, 둘이 하나로 정해주세요.", "노래는 {K|의} 휴대폰으로, 블루투스에서 FOSI AUDIO를 연결하면 돼요."],
-    doSay: ["후보곡을 들으며 이야기해보세요.", "주제곡이 정해지면, 제목을 크게 말하고 기록지에 적어주세요.", "지금부터 녹음할게요."], topics: true,
+    id: "lp", room: "LP 소파", kind: "audio", plan: 360, file: "lp", photo: "lp.jpg", music: "off", sheet: "질문지 가운데", cut: true, autoStart: true, moveSec: 40,
+    title: "LP 소파로 이동해요", lines: ["오늘, 우리의 주제곡을 하나 정해요", "선수 입장곡처럼, 우리 둘이 함께 입장할 때 나올 노래", "가는 동안 각자 후보곡을 한 곡씩 떠올려요", "노래는 {K|의} 휴대폰으로, 블루투스에서 FOSI AUDIO를 연결해요"],
+    say: ["이제, LP 소파로 이동할게요.", "오늘은, 우리의 주제곡을 하나 정해볼 거예요.", "야구 선수 입장곡처럼, 우리 둘이 함께 입장할 때 나올 노래요.", "가는 동안, 각자 후보곡을 한 곡씩 떠올려주세요.", "노래는 {K|의} 휴대폰으로, 블루투스에서 FOSI AUDIO를 연결하면 돼요."],
+    doSay: ["지금부터 녹음할게요."], topics: true,
+    // 녹음이 시작된 뒤 몇 초째에 진행자가 다음 순서를 알려준다
+    cues: [
+      { at: 3, say: "먼저 {P|의} 후보곡부터 틀어볼까요? 이 노래인 이유도 같이요.", text: "{P|의} 후보곡\n이 노래인 이유" },
+      { at: 100, say: "이번엔 {K|의} 후보곡이에요.", text: "{K|의} 후보곡\n이 노래인 이유" },
+      { at: 200, say: "둘 중 어느 노래가 더 우리 같아요? 하나로 정해주세요.", text: "둘 중 하나\n더 우리 같은 노래는?" },
+      { at: 260, say: "정했다면, 제목을 크게 말하고 기록지 3번 칸에 적어주세요. 그리고 주제곡을 한 번 더 틀어볼까요?", text: "우리의 주제곡\n기록지 3번 칸에 적어요" },
+      { at: 310, say: "이 노래, 10년 뒤에 들으면 오늘의 어떤 장면이 떠오를까요?", text: "10년 뒤 이 노래를 들으면\n떠오를 오늘의 장면" },
+    ],
     qs: QUESTIONS_COUPLE.lp,
   },
   {
-    id: "interview", room: "블루존", kind: "video", plan: 780, photo: "bluezone.jpg", autoStart: true, moveSec: 90,
+    id: "interview", room: "블루존", kind: "video", plan: 600, photo: "bluezone.jpg", autoStart: true, moveSec: 90,
     title: "블루존으로 이동해요",
-    lines: ["이번엔 서로에게 영상 편지를 남기는 시간이에요", "한 사람씩 차례로 남기고", "마지막은 둘이 함께 찍어요"],
-    say: ["이제, 블루존으로 이동할게요.", "이번엔, 서로에게 영상 편지를 남기는 시간이에요.", "차례는, 화면이 알려줄게요."],
+    lines: ["이번엔 서로에게 영상 편지를 남기는 시간이에요", "휴대폰을 거치대에 세우고 나란히 앉아요", "한 사람씩 말하고, 마지막은 둘이 함께 찍어요"],
+    say: ["이제, 블루존으로 이동할게요.", "이번엔, 서로에게 영상 편지를 남기는 시간이에요.", "휴대폰을 거치대에 세우고, 나란히 앉아주세요."],
     cqs: QUESTIONS_COUPLE.interview,
   },
   {
@@ -341,12 +358,25 @@ export const SCENES_COUPLE: Scene[] = [
     say: ["이제, 마주 보고 읽어줄 시간이에요.", "지금부터 녹음할게요."], doSay: ["{K|이}, 먼저 읽어주세요."],
   },
   { id: "letter-photo", room: "책상", kind: "photo", plan: 60, file: "letter", cam: "environment", title: "기록지 한 장", lines: ["두 기록지를 나란히 놓고 한 장 찍어주세요", "기록지는 가져가도 돼요"] },
-  // 실험: 표지 찍기 전에, 처음 함께 읽은 약속을 다시 들려준다 (약속 녹음이 없으면 자동으로 건너뜀)
+  {
+    // 마무리는 처음 앉았던 원형 테이블에서, 차를 다시 내려 마시며 오늘을 돌아본다
+    id: "reflect", room: "마무리", kind: "timer", plan: 240, photo: "table.jpg", fixed: true, autoStart: true, moveSec: 60, doneLabel: "다 이야기했어요",
+    title: "다시, 우드 테이블로", lines: ["포트에 물을 다시 올리고", "처음 앉았던 우드 테이블로 돌아가요", "차를 한 잔 더 내려서 앉아주세요"],
+    say: ["이제, 처음 앉았던 우드 테이블로 돌아갈게요.", "포트에 물을 다시 올리고, 차를 한 잔 더 내려서 앉아주세요."],
+    doing: "차 한 잔 하면서\n오늘을 돌아봐요",
+    cues: [
+      { at: 0, say: "따뜻한 차 마시면서, 오늘을 천천히 돌아볼까요?", text: "차 한 잔 하면서\n오늘을 돌아봐요" },
+      { at: 70, say: "오늘 제일 기억에 남는 순간은, 언제였어요?", text: "오늘 제일 기억에 남는 순간" },
+      { at: 150, say: "오늘 처음 알게 된 서로의 모습도, 하나씩 말해볼까요?", text: "오늘 처음 알게 된\n서로의 모습" },
+    ],
+    after: "충분히 이야기했다면\n다음으로", afterSay: ["이야기가 이어진다면, 조금 더 나눠도 괜찮아요."],
+  },
+  // 처음 이 테이블에서 함께 읽은 약속을 다시 들려준다 (약속 녹음이 없으면 자동으로 건너뜀)
   { id: "replay", room: "마무리", kind: "replay", plan: 40, title: "처음의 약속", lines: [] },
   {
-    id: "cover", room: "마무리", kind: "cover", plan: 180, photo: "bluezone.jpg",
-    title: "오늘의 표지 찍기", lines: ["휴대폰을 거치대에 세우고", "둘이 함께 서주세요"],
-    say: ["마지막으로, 블루존에서 오늘의 표지를 찍을게요.", "아까 정한 우리의 주제곡을 틀어두고,", "휴대폰을 거치대에 세우고, 이번엔 웃으면서요."],
+    id: "cover", room: "마무리", kind: "cover", plan: 120,
+    title: "오늘의 표지 찍기", lines: ["우리의 주제곡을 틀어두고", "휴대폰을 세워두고 둘이 나란히", "버튼을 누르면 5초 뒤에 찍혀요"],
+    say: ["마지막으로, 오늘의 표지를 찍을게요.", "아까 정한 우리의 주제곡을 틀어두고,", "휴대폰을 세워두고, 이번엔 웃으면서요."],
   },
   {
     id: "review", room: "마무리", kind: "review", plan: 120, title: "오늘의 기록이 완성됐어요", lines: [],

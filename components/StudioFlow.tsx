@@ -107,26 +107,16 @@ function pickMime(video: boolean) {
 }
 
 // 녹음·녹화 (뒤 카메라도 쓸 수 있게 스튜디오용으로 따로 둔다)
-// 카메라·마이크를 한 번만 열고 끝까지 재사용한다 (녹음·촬영마다 권한을 다시 묻지 않게)
-const shared: { audio?: MediaStreamTrack; video?: MediaStreamTrack; facing?: "user" | "environment" } = {};
-const isLive = (t?: MediaStreamTrack) => !!t && t.readyState === "live";
-async function media(o: { audio?: boolean; video?: boolean; facing?: "user" | "environment" }): Promise<MediaStream> {
-  const facing = o.facing || "user";
-  const needA = !!o.audio && !isLive(shared.audio);
-  const needV = !!o.video && (!isLive(shared.video) || shared.facing !== facing);
-  if (needA || needV) {
-    if (needV && shared.video) shared.video.stop(); // 카메라 방향을 바꿀 때만 새로 연다
-    const s = await navigator.mediaDevices.getUserMedia({
-      ...(needA ? { audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } } : {}),
-      ...(needV ? { video: { facingMode: facing, width: { ideal: 1080 }, height: { ideal: 1440 } } } : {}),
-    });
-    if (needA) shared.audio = s.getAudioTracks()[0];
-    if (needV) { shared.video = s.getVideoTracks()[0]; shared.facing = facing; }
-  }
-  return new MediaStream([...(o.audio && shared.audio ? [shared.audio] : []), ...(o.video && shared.video ? [shared.video] : [])]);
+// 카메라·마이크는 쓸 때만 열고, 다 쓰면 바로 끈다
+// (마이크를 계속 켜두면 아이폰이 통화 모드로 바뀌어 진행자 소리가 작아지고, 같은 카메라를 다시 쓰면 녹화가 멈춘다)
+async function media(o: { audio?: boolean; video?: boolean; facing?: "user" | "environment"; hd?: boolean }): Promise<MediaStream> {
+  return navigator.mediaDevices.getUserMedia({
+    ...(o.audio ? { audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } } : {}),
+    ...(o.video ? { video: { facingMode: o.facing || "user", ...(o.hd ? { width: { ideal: 1080 }, height: { ideal: 1440 } } : { width: { ideal: 720 }, height: { ideal: 960 } }) } } : {}),
+  });
 }
-
-function releaseMedia() { shared.audio?.stop(); shared.video?.stop(); shared.audio = shared.video = undefined; }
+const stopAll = (st?: MediaStream | null) => st?.getTracks().forEach((t) => t.stop());
+function releaseMedia() {}
 
 function useRec() {
   const [on, setOn] = useState(false);
@@ -136,7 +126,7 @@ function useRec() {
   const chunks = useRef<Blob[]>([]);
   const timer = useRef<any>(null);
   const live = useRef<MediaStream | null>(null);
-  useEffect(() => () => { clearInterval(timer.current); try { rec.current?.state === "recording" && rec.current.stop(); } catch {} }, []);
+  useEffect(() => () => { clearInterval(timer.current); stopAll(live.current); }, []);
 
   async function start(video: boolean, facing: "user" | "environment", limit: number, onDone: (b: Blob | null, auto: boolean) => void) {
     hush();
@@ -152,7 +142,8 @@ function useRec() {
     r.onstop = () => {
       clearInterval(timer.current);
       const b = new Blob(chunks.current, { type: r.mimeType || mime || (video ? "video/webm" : "audio/webm") });
-      setStream(null); setOn(false); // 트랙은 끄지 않는다 (다음 녹음에서 재사용)
+      stopAll(st);
+      setStream(null); setOn(false);
       onDone(b.size ? b : null, auto);
     };
     rec.current = r;
@@ -235,7 +226,7 @@ function Welcome({ mode, onStart }: { mode: Mode; onStart: (r: Run) => void }) {
     unlockSound(); startAmbient(); // 배경음은 시작부터 잔잔하게
     setBusy(true); setErr("");
     // 카메라·마이크 권한을 여기서 한 번에 받아둔다 (녹음·촬영 도중 팝업이 뜨지 않게)
-    try { await media({ audio: true, video: true, facing: "user" }); }
+    try { stopAll(await media({ audio: true, video: true, facing: "user" })); } // 권한만 먼저 받아둔다
     catch (e: any) { if (e?.name === "NotAllowedError") { setBusy(false); return setErr("카메라와 마이크를 허용해야 기록을 남길 수 있어요. 브라우저 설정에서 허용해주세요"); } }
     const setup: Setup = { mode, parent: parent.trim(), kid: kid.trim(), visit, ...(!couple && birth ? { birth: Number(birth) } : {}) };
     const r: Run = { sid: crypto.randomUUID(), code: code.trim(), setup, idx: 0, t0: Date.now(), log: {} };
@@ -250,7 +241,7 @@ function Welcome({ mode, onStart }: { mode: Mode; onStart: (r: Run) => void }) {
         <div style={S.eyebrow}>우리집 레코드 · {seasonLabel()}</div>
         <h1 style={S.h1}>{couple ? <>오늘, 우리 둘의<br />기록을 남겨요</> : <>오늘, 우리 가족의<br />기록을 남겨요</>}</h1>
         <p style={S.p}>{couple
-          ? <>과거의 우리에 대해 이야기하고,<br />앞으로의 우리에 대해 이야기할 거예요.<br />약 50분, 진행자 목소리와 함께해요.</>
+          ? <>과거의 우리에 대해 이야기하고,<br />앞으로의 우리에 대해 이야기할 거예요.<br />약 1시간, 진행자 목소리와 함께해요.</>
           : <>차를 내려드리고, 서로의 얼굴을 그리고,<br />그 시절 노래를 듣고, 서로에게 묻고,<br />마주 보고 편지를 읽어요.<br />약 50분, 진행자 목소리가 함께해요.</>}</p>
       </div>
       <div style={{ ...S.card, ...S.fade(1) }}>
@@ -600,18 +591,20 @@ function Photo({ run, file, cam, onNext }: { run: Run; file: string; cam?: "user
     let off = false;
     (async () => {
       try {
-        const s = await media({ video: true, facing });
-        if (off) return;
+        stopAll(st.current);
+        const s = await media({ video: true, facing, hd: true });
+        if (off) { stopAll(s); return; }
         st.current = s; if (vid.current) vid.current.srcObject = s;
       } catch { setNoCam(true); }
     })();
     return () => { off = true; };
   }, [facing]);
+  useEffect(() => () => stopAll(st.current), []);
   useEffect(() => { if (!url && vid.current && st.current) vid.current.srcObject = st.current; }, [url]); // 다시 찍기
 
   async function save(b: Blob) {
     setBusy(true); setErr("");
-    try { await put(run, file, b); setTimeout(onNext, 900); }
+    try { await put(run, file, b); stopAll(st.current); setTimeout(onNext, 900); }
     catch (e: any) { setErr(e.message); setBusy(false); }
   }
   function shoot() {
@@ -668,6 +661,16 @@ function Talk({ scene, run, limit, onNext }: { scene: Scene; run: Run; limit: nu
   const touch = useRef(0);
   const qs = (scene.qs || []).map((q) => fill(q, run.setup));
   const go = (d: number) => setQi((i) => Math.min(qs.length - 1, Math.max(0, i + d)));
+  // 녹음 중 진행 순서 안내 (녹음 시작 후 몇 초째에 한 마디씩)
+  const fired = useRef(0);
+  const [cueText, setCueText] = useState("");
+  useEffect(() => {
+    const cue = scene.cues?.[fired.current];
+    if (!r.on || !cue || r.sec < cue.at) return;
+    fired.current += 1;
+    setCueText(fill(cue.text, run.setup));
+    say([fill(cue.say, run.setup)]);
+  }, [r.sec, r.on]);
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -709,7 +712,9 @@ function Talk({ scene, run, limit, onNext }: { scene: Scene; run: Run; limit: nu
         </div>
       ) : (
         <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "20px 0" }}>
-          {scene.topics ? (
+          {cueText ? (
+            <div key={cueText} style={{ ...S.big, ...S.fade(0) }}>{cueText}</div>
+          ) : scene.topics ? (
             <>
               <div style={{ fontSize: 14, opacity: 0.65, marginBottom: 14 }}>노래를 들으며, 둘 다 대답해요</div>
               {qs.map((q, i) => <div key={i} style={{ ...S.big, fontSize: 24, marginBottom: 18, ...S.fade(i) }}>{q}</div>)}
@@ -849,11 +854,12 @@ function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext
   const n = `interview-${qi + 1}`;
   const soloKeys = items.map((x, i) => (x.who !== "both" ? `interview-${i + 1}` : "")).filter(Boolean);
   // 테스트 스위치: 링크 뒤에 &v=together → 자리를 비우지 않고 서로 찍어주기 (같이 보기 없음)
-  const [together] = useState(() => { try { return new URLSearchParams(location.search).get("v") === "together"; } catch { return false; } });
+  // 기본: 나란히 앉아 한 사람씩 (상대는 옆에서 듣는다). 링크 뒤에 &v=secret → 자리를 비우고 몰래 남긴 뒤 같이 보기
+  const [together] = useState(() => { try { return new URLSearchParams(location.search).get("v") !== "secret"; } catch { return true; } });
 
   useEffect(() => {
     if (step === "away") {
-      if (solo && together) say([`이번엔, ${jo(me, "이")} 말할 차례예요.`, `${jo(you, "이")} 휴대폰을 들고, 찍어주세요.`]);
+      if (solo && together) say([`이번엔, ${jo(me, "이")} 말할 차례예요.`, `${jo(you, "은")} 옆에서, 끝까지 들어주세요.`]);
       else if (solo) say([`이번엔, ${jo(me, "이")} 남길 차례예요.`, `${jo(you, "은")} 입구 쪽에서, 잠깐만 기다려주세요.`]);
       else say(["이제, 둘이 나란히 앉아주세요.", "마지막 질문은, 함께 대답할 거예요."]);
     }
@@ -875,7 +881,7 @@ function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext
   async function begin() {
     setErr("");
     try {
-      await r.start(true, solo && together ? "environment" : "user", STUDIO.clipSec, async (blob) => {
+      await r.start(true, "user", STUDIO.clipSec, async (blob) => {
         if (!blob) { setErr("영상이 비어 있어요. 다시 찍어주세요"); return; }
         setSaving(true);
         try { CLIPS[n] = blob; await put(run, n, blob); setSaving(false); after(); }
@@ -893,7 +899,7 @@ function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext
       <div style={center}>
         <div style={{ fontSize: 14, color: "var(--muted)", fontWeight: 600 }}>영상 편지 {mission} / {soloKeys.length}</div>
         <div key={qi} style={{ ...S.big, textAlign: "center", margin: "18px 0 10px", ...S.fade(0) }}>이번엔<br />{jo(me, "이")} 말할 차례예요</div>
-        <p style={{ ...S.p, ...S.fade(1) }}>{jo(you, "이")} 휴대폰을 들고 찍어주세요<br />{jo(me, "은")} 카메라 말고, {jo(you, "을")} 보고 말해요</p>
+        <p style={{ ...S.p, ...S.fade(1) }}>{jo(me, "은")} 카메라를 보고, {jo(you, "에게")} 말하듯이<br />{jo(you, "은")} 옆에 앉아서 끝까지 들어줘요</p>
         <button style={{ ...S.btn, ...S.fade(2) }} onClick={() => { hush(); setStep("rec"); }}>준비됐어요</button>
       </div>
     );
@@ -932,7 +938,7 @@ function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext
   return (
     <div>
       <div style={{ position: "relative", borderRadius: 18, overflow: "hidden", background: "var(--charcoal)", aspectRatio: "3 / 4", marginBottom: 14 }}>
-        {r.on && <video ref={vid} autoPlay playsInline muted style={{ width: "100%", height: "100%", objectFit: "cover", transform: solo && together ? "none" : "scaleX(-1)" }} />}
+        {r.on && <video ref={vid} autoPlay playsInline muted style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scaleX(-1)" }} />}
         <div style={{ position: "absolute", inset: 0, padding: 18, display: "flex", flexDirection: "column", justifyContent: "space-between", color: "#FBF5EE", background: "linear-gradient(180deg, rgba(0,0,0,.5), transparent 30%, transparent 42%, rgba(0,0,0,.7))" }}>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, letterSpacing: ".08em" }}>
             <span>우리집 레코드 · {shortRecord(run.setup)}</span><span>{solo ? `${me} → ${you}` : `${P} & ${K}`}</span>
@@ -945,7 +951,7 @@ function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext
                 {item.starters.map((t) => <span key={t} style={{ fontSize: 14, opacity: 0.85 }}>· {t}</span>)}
               </div>
             )}
-            <div style={{ marginTop: 10, fontSize: 13, opacity: 0.8 }}>{r.on ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={S.dot} /> {mmss(STUDIO.clipSec - r.sec)} · 서두르지 않아도 괜찮아요</span> : solo && together ? `${jo(you, "을")} 보고 말해요` : solo ? `카메라를 보고, ${you}에게 말하듯이` : "둘이 같이 카메라를 보고"}</div>
+            <div style={{ marginTop: 10, fontSize: 13, opacity: 0.8 }}>{r.on ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={S.dot} /> {mmss(STUDIO.clipSec - r.sec)} · 서두르지 않아도 괜찮아요</span> : solo ? `카메라를 보고, ${you}에게 말하듯이` : "둘이 같이 카메라를 보고"}</div>
           </div>
         </div>
       </div>
@@ -1003,7 +1009,7 @@ function Replay({ run, onNext }: { run: Run; onNext: () => void }) {
     let alive = true;
     const a = new Audio(url);
     (async () => {
-      await say(["편지까지 다 읽었네요.", "처음에 함께 읽었던 약속, 다시 들어볼까요?"]);
+      await say(["오늘 이 테이블에서, 처음 함께 읽었던 약속.", "다시 들어볼까요?"]);
       if (!alive) return;
       quietAmbient(2); setPlaying(true);
       a.onended = () => { setPlaying(false); if (musicOn) resumeAmbient(3); setTimeout(() => alive && onNext(), 2500); };
@@ -1035,12 +1041,14 @@ function Cover({ run, door, onNext }: { run: Run; door?: boolean; onNext: () => 
 
   async function open() {
     try {
-      const s = await media({ video: true, facing });
+      stopAll(st.current);
+      const s = await media({ video: true, facing, hd: true });
       st.current = s;
       if (vid.current) vid.current.srcObject = s;
     } catch { setErr("카메라를 쓸 수 있게 허용해주세요"); }
   }
   useEffect(() => { open(); }, [facing]);
+  useEffect(() => () => stopAll(st.current), []);
 
 
   function countdown() {
@@ -1072,7 +1080,7 @@ function Cover({ run, door, onNext }: { run: Run; door?: boolean; onNext: () => 
   async function save() {
     if (!shot) return;
     setBusy(true); setErr("");
-    try { await put(run, door ? "door" : "cover", shot.blob); onNext(); }
+    try { await put(run, door ? "door" : "cover", shot.blob); stopAll(st.current); onNext(); }
     catch (e: any) { setErr(e.message); setBusy(false); }
   }
 
@@ -1102,7 +1110,7 @@ function Cover({ run, door, onNext }: { run: Run; door?: boolean; onNext: () => 
         </>
       ) : (
         <>
-          <p style={{ fontSize: 17, fontWeight: 700, textAlign: "center", margin: "0 0 12px" }}>{door ? <>문을 배경으로 둘이 나란히 서서<br />버튼을 누르면 5초 뒤에 찍혀요</> : <>휴대폰을 거치대에 세우고 버튼을 누르면<br />5초 뒤에 찍혀요</>}</p>
+          <p style={{ fontSize: 17, fontWeight: 700, textAlign: "center", margin: "0 0 12px" }}>{door ? <>문을 배경으로 둘이 나란히 서서<br />버튼을 누르면 5초 뒤에 찍혀요</> : <>휴대폰을 세워두고 버튼을 누르면<br />5초 뒤에 찍혀요</>}</p>
           <button style={S.btn} disabled={count > 0} onClick={countdown}>{count > 0 ? "곧 찍혀요" : `${sec}초 뒤 찍기`}</button>
           <button style={S.ghost} disabled={count > 0} onClick={() => setFacing(facing === "user" ? "environment" : "user")}>{facing === "user" ? "후면 카메라로 바꾸기" : "셀카 카메라로 바꾸기"}</button>
         </>

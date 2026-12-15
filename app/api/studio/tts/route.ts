@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 //   STUDIO_TTS_RATE   기본 1.05 (1이 보통 속도)
 //   GOOGLE_TTS_KEY    앱과 같은 키를 쓴다
 const VOICE = () => process.env.STUDIO_TTS_VOICE || "ko-KR-Chirp3-HD-Gacrux";
-const RATE = () => Number(process.env.STUDIO_TTS_RATE || "0.95") || 0.95;
+const RATE = () => Number(process.env.STUDIO_TTS_RATE || "1.05") || 1.05;
 
 export async function POST(req: Request) {
   const { text } = await req.json().catch(() => ({ text: "" }));
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   if (!input || !key) return NextResponse.json({ error: "목소리를 만들 수 없어요" }, { status: 400 });
 
   const store = admin().storage.from(BUCKET);
-  const name = createHash("sha1").update(`studio|${VOICE()}|${RATE()}|${input}`).digest("hex") + ".mp3";
+  const name = createHash("sha1").update(`studio|${VOICE()}|${RATE()}|g6|${input}`).digest("hex") + ".mp3";
   const path = `tts/${name}`;
   const signed = async () => (await store.createSignedUrl(path, 60 * 60 * 6)).data?.signedUrl || null;
 
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     body: JSON.stringify({
       input: { text: input },
       voice: { languageCode: "ko-KR", name: VOICE() },
-      audioConfig: { audioEncoding: "MP3", speakingRate: RATE() },
+      audioConfig: { audioEncoding: "MP3", speakingRate: RATE(), volumeGainDb: 6 }, // 휴대폰 스피커에서도 잘 들리게 크게
     }),
   }).catch(() => null);
   if (!res?.ok) return NextResponse.json({ error: "목소리 만들기 실패" }, { status: 502 });
