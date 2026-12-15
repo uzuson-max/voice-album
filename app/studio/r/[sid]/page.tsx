@@ -3,7 +3,7 @@
 // 장(章) 문장은 lib/studio.ts 의 DIARY, 마지막 예고는 NEXT 에서 바꾼다
 import { useEffect, useState } from "react";
 import { zip } from "fflate";
-import { STUDIO, DIARY, NEXT, recordName, seasonLabel, nextSeason, coverTitle, fill, type Setup } from "@/lib/studio";
+import { STUDIO, DIARY, NEXT, EPILOGUE, recordName, seasonLabel, nextSeason, coverTitle, fill, type Setup } from "@/lib/studio";
 
 type F = { name: string; mime: string; url: string; download: string };
 
@@ -43,6 +43,12 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
   const hours = Math.max(0, Math.floor((d.expiresAt - now) / 3600_000));
   const mins = Math.max(0, Math.floor(((d.expiresAt - now) % 3600_000) / 60_000));
   const nx = nextSeason(sd);
+  // 오늘 남긴 것 세기: 사진 N장 · 녹음 N개 · 영상 N개
+  const kinds = d.files.filter((x) => !x.name.startsWith("review")).reduce((a, x) => {
+    const k = x.mime.startsWith("image/") ? 0 : x.mime.startsWith("video/") || x.name.startsWith("interview-") ? 2 : 1;
+    a[k] += 1; return a;
+  }, [0, 0, 0]);
+  const tally = [kinds[0] && `사진 ${kinds[0]}장`, kinds[1] && `녹음 ${kinds[1]}개`, kinds[2] && `영상 ${kinds[2]}개`].filter(Boolean).join(" · ");
   let n = 0;
   const chapters = DIARY[mode].map((ch) => {
     const items = ch.files.flatMap((x) => x.prefix
@@ -124,17 +130,19 @@ ${chapters.map((c, k) => `<div class="ch"><span class="n">${String(k + 1).padSta
           );
         })}
 
-        <div style={{ textAlign: "center", margin: "44px 0 10px" }}>
+        {/* 맺음말: 오늘을 한 번에 되짚고 끝맺는다 (집에서 이어가기와는 충분히 떨어뜨린다) */}
+        <div style={{ textAlign: "center", margin: "64px 0 10px", padding: "36px 0", borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
           <div style={S.eyebrow}>{recordName(setup)} · 끝</div>
-          <div style={{ fontFamily: "var(--serif)", fontSize: 24, fontWeight: 600, marginTop: 10, lineHeight: 1.5 }}>
-            {d.diary?.minutes >= 30 ? <>오늘 마주 앉은 시간<br />{d.diary.minutes}분</> : <>오늘, 마주 앉았어요</>}
-          </div>
-          <p style={{ ...S.p, marginTop: 14 }}>다음 기록은 {nx}에 만나요<br />{NEXT[mode].hint(setup)}</p>
+          <p style={{ fontFamily: mode === "couple" ? "var(--pen)" : "var(--serif)", fontSize: mode === "couple" ? 24 : 18, fontWeight: mode === "couple" ? 400 : 600, lineHeight: 1.6, whiteSpace: "pre-line", margin: "18px 0 0" }}>
+            {EPILOGUE[mode](setup, `${sd.toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric" })}, 스튜디오 합`, d.diary?.minutes || 0, tally)}
+          </p>
+          <p style={{ ...S.p, marginTop: 22, fontSize: 14 }}>다음 기록은 {nx}에 만나요<br />{NEXT[mode].hint(setup)}</p>
         </div>
         {DL}
+        <div style={{ height: 70 }} />
 
         <div style={{ background: "var(--charcoal)", color: "#FBF5EE", borderRadius: 18, padding: 24, marginTop: 36 }}>
-          <div style={{ fontSize: 12, letterSpacing: ".14em", color: "var(--ochre-hi)", fontWeight: 700 }}>집에서 이어가기</div>
+          <div style={{ fontSize: 12, letterSpacing: ".14em", color: "var(--ochre-hi)", fontWeight: 700 }}>STUDIO HAP · 집에서 이어가기</div>
           <div style={{ fontFamily: "var(--serif)", fontSize: 23, fontWeight: 600, margin: "10px 0 16px", lineHeight: 1.5 }}>오늘 시작한 이야기,<br />집에서도 이어갈 수 있어요</div>
           {NEXT[mode].items(setup).map(([t, s]) => (
             <div key={t} style={{ padding: "12px 0", borderTop: "1px solid rgba(255,255,255,.14)" }}>

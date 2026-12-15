@@ -406,12 +406,12 @@ export const DIARY: Record<Mode, Chapter[]> = {
     { t: "마주 보고 읽은 편지", text: "처음 덮어두었던 한 줄을 다시 열고,\n오늘 알게 된 {P|를} 덧붙여\n서로의 눈을 보며 읽어주었어요.", files: [{ key: "letter-read", label: "서로에게 읽어준 편지" }, { key: "letter", label: "두 사람의 기록지" }] },
   ],
   couple: [
-    { t: "{WHEN}", text: "{P|과} {K|이} STUDIO HAP의 문을 열었어요.\n서로에게만 집중하고, 오글거려도 예쁜 말을 해주고,\n아껴둔 마음을 다 꺼내기로 한 날이었어요.", files: [{ key: "door", label: "문 앞에서, 첫 장" }, { key: "promise", label: "함께 읽은 약속" }] },
-    { t: "서로에게 골라준 차", text: "상대에게 어울리는 차를 하나씩 골라주고,\n말없이 1분 바라본 뒤\n매일 보던 얼굴을 처음처럼 그렸어요.", files: [{ key: "drawing", label: "서로 그려준 얼굴" }] },
-    { t: "처음의 우리", text: "처음 만난 날의 첫인상부터\n'이 사람이다' 싶었던 순간까지 되짚었어요.", files: [{ key: "talk", label: "처음의 우리" }] },
-    { t: "우리 사진첩 베스트", text: "각자 사진첩을 뒤져\n상대는 잊었을 것 같은\n우리 사진을 한 장씩 꺼냈어요.", files: [{ key: "album-1", label: "{P|가} 고른 우리 사진" }, { key: "album-2", label: "{K|가} 고른 우리 사진" }, { key: "lp", label: "사진 속 그날 이야기" }] },
-    { t: "서로에게 남긴 영상 편지", text: "만나고 나서 달라진 나와\n앞으로 되고 싶은 나를 영상으로 남기고,\n1년 뒤의 우리를 함께 그렸어요.", files: [{ key: "interview-", label: "영상 편지", prefix: true }] },
-    { t: "마주 보고 읽은 편지", text: "처음 덮어뒀던 한 문장 아래\n오늘 새로 알게 된 너를 덧붙여\n눈을 보며 읽어주었어요.", files: [{ key: "letter-read", label: "서로에게 읽어준 편지" }, { key: "letter", label: "두 사람의 기록지" }] },
+    { t: "{WHEN}", text: "문을 열고 들어온 두 사람.\n오늘만큼은 서로에게만 집중하기로\n소리 내어 약속했어요.", files: [{ key: "door", label: "문 앞에서, 첫 장" }, { key: "promise", label: "함께 읽은 약속" }] },
+    { t: "차 한 잔, 1분, 그리고 얼굴", text: "상대에게 어울릴 차를 골라주고\n말없이 1분을 바라봤어요.\n매일 보던 얼굴인데, 그리다 보니\n처음 보는 점이 있었어요.", files: [{ key: "drawing", label: "서로 그려준 얼굴" }] },
+    { t: "처음의 우리", text: "처음 눈에 들어온 것,\n'아, 이 사람이다' 싶었던 날.\n오래된 이야기인데도\n둘 다 또렷하게 기억하고 있었어요.", files: [{ key: "talk", label: "처음의 우리" }] },
+    { t: "우리 사진첩 베스트", text: "사진첩 깊숙이 있던 우리를\n한 장씩 꺼냈어요.\n그날의 우리와 지금의 우리,\n그리고 다음에 같이 가고 싶은 곳까지.", files: [{ key: "album-1", label: "{P|가} 고른 우리 사진" }, { key: "album-2", label: "{K|가} 고른 우리 사진" }, { key: "lp", label: "사진 속 그날 이야기" }] },
+    { t: "서로에게 남긴 영상 편지", text: "한 사람이 잠깐 자리를 비운 사이\n나만 아는 너의 귀여운 순간을\n몰래 남겼어요.", files: [{ key: "interview-", label: "영상 편지", prefix: true }] },
+    { t: "마주 보고 읽은 편지", text: "처음에 쓴 한 문장 아래\n오늘 새로 알게 된 너를 덧붙여\n눈을 보며 읽어줬어요.", files: [{ key: "letter-read", label: "서로에게 읽어준 편지" }, { key: "letter", label: "두 사람의 기록지" }] },
   ],
 };
 
@@ -434,4 +434,10 @@ export const NEXT: Record<Mode, { hint: (s: Setup) => string; items: (s: Setup) 
       ["사라지지 않는 기록", "24시간이 아니라, 계속 쌓이고 언제든 다시 열어봐요"],
     ],
   },
+};
+
+// 기록의 마지막 장: 담백하게, 오늘 남긴 것만 세어서 끝맺는다 (결과 페이지 '끝' 아래)
+export const EPILOGUE: Record<Mode, (s: Setup, place: string, minutes: number, count: string) => string> = {
+  family: (s, place, m, c) => `${place}\n${m >= 30 ? `마주 앉은 시간 ${m}분\n` : ""}${c}\n\n오늘의 기록은 여기까지.`,
+  couple: (s, place, m, c) => `${place}\n${m >= 30 ? `마주 앉은 시간 ${m}분\n` : ""}${c}\n\n오늘의 기록은 여기까지.`,
 };
