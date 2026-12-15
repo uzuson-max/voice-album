@@ -429,7 +429,7 @@ function SceneView({ scene, run, onNext }: { scene: Scene; run: Run; onNext: (p?
     if (!musicOn) quietAmbient(2); else resumeAmbient(3);
     let alive = true;
     say([...(late ? ["조금 짧게, 가볼게요."] : []), ...(scene.say || []).map(f)]).then(() => {
-      if (scene.autoStart && alive) setTimeout(() => alive && setPhase("do"), 1200); // 안내가 끝나면 버튼 없이 시작
+      if (scene.autoStart && alive) setTimeout(() => alive && setPhase("do"), (scene.moveSec || 1.2) * 1000); // 안내가 끝나면 버튼 없이 시작 (이동하는 장면은 넉넉히)
     });
     (SC[run.idx + 1]?.say || []).forEach((t) => ttsUrl(f(t))); // 다음 장면 목소리를 미리 받아둔다
     return () => { alive = false; };
@@ -452,7 +452,8 @@ function SceneView({ scene, run, onNext }: { scene: Scene; run: Run; onNext: (p?
       <div style={{ marginBottom: 22 }}>
         {scene.lines.map(f).filter(Boolean).map((l, i) => <p key={i} style={{ ...S.line, ...S.fade(i + 1) }}>{l}</p>)}
       </div>
-      {hasDo && scene.autoStart && <p style={{ ...S.small, ...S.fade(3) }}>안내가 끝나면 바로 시작돼요</p>}
+      {hasDo && scene.autoStart && !scene.moveSec && <p style={{ ...S.small, ...S.fade(3) }}>안내가 끝나면 바로 시작돼요</p>}
+      {hasDo && scene.moveSec && <button style={{ ...S.ghost, ...S.fade(3) }} onClick={() => { hush(); setPhase("do"); }}>도착했어요</button>}
       {hasDo && !scene.autoStart && <button style={{ ...S.btn, ...S.fade(3) }} onClick={() => { hush(); setPhase("do"); }}>{scene.kind === "timer" ? "시작할게요" : scene.kind === "video" ? "자리 잡았어요" : "녹음 준비할게요"}</button>}
       {scene.kind === "photo" && <Photo run={run} file={scene.file!} cam={scene.cam} onNext={done} />}
       {scene.kind === "door" && <Cover run={run} door onNext={done} />}
@@ -672,7 +673,7 @@ function Talk({ scene, run, limit, onNext }: { scene: Scene; run: Run; limit: nu
     } catch { setErr("마이크를 쓸 수 있게 허용해주세요"); }
   }
 
-  const dark = r.on;
+  const dark = r.on || (!!scene.autoStart && phase === "ready" && !err); // 자동 녹음 장면은 처음부터 어두운 한 화면
   return (
     <div style={{ position: dark ? "fixed" : "relative", inset: dark ? 0 : undefined, zIndex: dark ? 20 : undefined, background: dark ? "var(--charcoal)" : "transparent", color: dark ? "#FBF5EE" : "var(--ink)", transition: "background 1.2s", minHeight: dark ? undefined : "70vh", display: "flex", flexDirection: "column", padding: dark ? "40px 28px 28px" : 0 }}>
       <div style={{ fontSize: 13, opacity: 0.65 }}>{scene.room}{scene.sheet ? ` · ${scene.sheet}` : ""}</div>
@@ -712,6 +713,8 @@ function Talk({ scene, run, limit, onNext }: { scene: Scene; run: Run; limit: nu
         </div>
       ) : phase === "saving" ? (
         <p style={{ ...S.p, textAlign: "center" }}>저장하는 중이에요…</p>
+      ) : scene.autoStart && phase === "ready" && !err ? (
+        <p style={{ fontSize: 14, opacity: 0.6, textAlign: "center", margin: "0 0 8px" }}>곧 녹음이 시작돼요</p>
       ) : (
         <>
           {err && <p style={S.err}>{err}</p>}
