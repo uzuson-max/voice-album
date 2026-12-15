@@ -72,7 +72,7 @@ export const STUDIO = {
 };
 
 export const PROMISES = ["어떤 대답이든 괜찮아요", "말이 끝날 때까지 기다려주기", "아껴둔 말, 오늘은 꺼내도 돼요"];
-export const PROMISES_COUPLE = ["오늘만큼은 장난은 조금 내려놓기", "오글거려도, 서로에게 예쁜 말 해주기", "아껴둔 말과 마음, 오늘은 다 꺼내기"];
+export const PROMISES_COUPLE = ["오늘만큼은 서로에게만 집중하기", "오글거려도, 서로에게 예쁜 말 해주기", "아껴둔 말과 마음, 오늘은 다 꺼내기"];
 
 export const QUESTIONS = {
   talk: [
@@ -265,11 +265,11 @@ export const SCENES_COUPLE: Scene[] = [
     say: ["오늘은 우리집 레코드, 두 사람의 {ORD} 기록이에요.", "시작하기 전에, 세 가지만 약속해요."],
   },
   {
-    id: "open", room: "테이블", kind: "timer", plan: 150, sheet: "기록지",
+    id: "open", room: "테이블", kind: "timer", plan: 150, sheet: "기록지", autoStart: true,
     title: "한 문장으로 설명하기",
-    lines: ["기록지 맨 위 칸에", "상대를 한 문장으로 설명해주세요", "다 쓰면 아직 보여주지 말고 덮어둬요"],
-    say: ["기록지 맨 위 칸에, 상대를 한 문장으로 설명해주세요.", "다 쓰면, 아직 보여주지 마세요."],
-    doing: "상대를\n한 문장으로 설명해주세요", after: "다 썼다면\n기록지를 덮어두세요",
+    lines: ["기록지 맨 위 칸에", "한 문장으로 상대를 설명해주세요"],
+    say: ["기록지 맨 위 칸에, 한 문장으로 상대를 설명해주세요.", "다 쓰면, 아직 보여주지 말고 덮어두세요."],
+    doing: "한 문장으로\n상대를 설명해주세요", after: "다 썼다면\n기록지를 덮어두세요",
   },
   {
     id: "tea", room: "테이블", kind: "timer", plan: 120, fixed: true,
@@ -362,7 +362,7 @@ export const DIARY: Record<Mode, Chapter[]> = {
     { t: "마주 보고 읽은 편지", text: "처음 덮어두었던 한 줄을 다시 열고,\n오늘 알게 된 {P|를} 덧붙여\n서로의 눈을 보며 읽어주었어요.", files: [{ key: "letter-read", label: "서로에게 읽어준 편지" }, { key: "letter", label: "두 사람의 기록지" }] },
   ],
   couple: [
-    { t: "{WHEN}", text: "{P|과} {K|이} STUDIO HAP의 문을 열었어요.\n장난은 조금 내려놓고, 오글거려도 예쁜 말을 해주고,\n아껴둔 마음을 다 꺼내기로 한 날이었어요.", files: [{ key: "door", label: "문 앞에서, 첫 장" }, { key: "promise", label: "함께 읽은 약속" }] },
+    { t: "{WHEN}", text: "{P|과} {K|이} STUDIO HAP의 문을 열었어요.\n서로에게만 집중하고, 오글거려도 예쁜 말을 해주고,\n아껴둔 마음을 다 꺼내기로 한 날이었어요.", files: [{ key: "door", label: "문 앞에서, 첫 장" }, { key: "promise", label: "함께 읽은 약속" }] },
     { t: "서로에게 골라준 차", text: "상대에게 어울리는 차를 하나씩 골라주고,\n말없이 1분 바라본 뒤\n매일 보던 얼굴을 처음처럼 그렸어요.", files: [{ key: "drawing", label: "서로 그려준 얼굴과 포갠 두 손" }] },
     { t: "처음의 우리", text: "처음 만난 날의 첫인상부터\n'이 사람이다' 싶었던 순간까지 되짚었어요.", files: [{ key: "talk", label: "처음의 우리" }] },
     { t: "서로의 노래", text: "지금 서로에게 들려주고 싶은 노래를\n한 곡씩 틀어주었어요.", files: [{ key: "lp", label: "서로의 노래와 이야기" }] },
