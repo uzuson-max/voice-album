@@ -570,7 +570,14 @@ function Talk({ scene, run, limit, onNext }: { scene: Scene; run: Run; limit: nu
   const touch = useRef(0);
   const qs = (scene.qs || []).map((q) => fill(q, run.setup));
   const go = (d: number) => setQi((i) => Math.min(qs.length - 1, Math.max(0, i + d)));
-  useEffect(() => { if (scene.doSay) say(scene.doSay.map((x) => fill(x, run.setup))); }, []);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      if (scene.doSay) await say(scene.doSay.map((x) => fill(x, run.setup)));
+      if (scene.autoStart && alive) begin(); // 버튼 없이 녹음 시작
+    })();
+    return () => { alive = false; };
+  }, []);
 
   async function begin() {
     setErr("");
@@ -609,7 +616,7 @@ function Talk({ scene, run, limit, onNext }: { scene: Scene; run: Run; limit: nu
               <div style={{ fontSize: 14, opacity: 0.65, marginBottom: 14 }}>노래를 들으며, 둘 다 대답해요</div>
               {qs.map((q, i) => <div key={i} style={{ ...S.big, fontSize: 24, marginBottom: 18, ...S.fade(i) }}>{q}</div>)}
             </>
-          ) : <div style={{ ...S.big, ...S.fade(0) }}>{qs.length ? (run.setup.mode === "couple" ? `${scene.sheet || "질문지"}의 질문을\n번갈아 읽어요` : `${scene.sheet || "질문지"}의 질문을\n하나씩 읽어드리세요`) : fill(scene.title, run.setup)}</div>}
+          ) : <div style={{ ...S.big, ...S.fade(0) }}>{qs.length ? (run.setup.mode === "couple" ? `${scene.sheet || "질문지"}의 질문을\n한 사람씩 번갈아 읽어요` : `${scene.sheet || "질문지"}의 질문을\n하나씩 읽어드리세요`) : fill(scene.title, run.setup)}</div>}
           {dark && <p style={{ fontSize: 15, opacity: 0.6, marginTop: 16 }}>휴대폰은 내려두고, 서로를 보면서요</p>}
         </div>
       )}
