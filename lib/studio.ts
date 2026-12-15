@@ -17,7 +17,7 @@ export type Room = "테이블" | "LP 소파" | "블루존" | "책상" | "마무�
 export type Scene = {
   id: string;
   room: Room;
-  kind: "door" | "intro" | "timer" | "photo" | "audio" | "video" | "cover" | "review";
+  kind: "door" | "intro" | "timer" | "photo" | "audio" | "video" | "cover" | "review" | "replay";
   title: string;
   lines: string[];
   say?: string[];      // 장면이 열릴 때 진행자 (문장마다 쉬고 읽는다)
@@ -265,10 +265,10 @@ export const SCENES_COUPLE: Scene[] = [
     say: ["오늘은 우리집 레코드, 두 사람의 {ORD} 기록이에요.", "시작하기 전에, 세 가지만 약속해요."],
   },
   {
-    id: "open", room: "테이블", kind: "timer", plan: 150, photo: "table.jpg", sheet: "기록지",
-    title: "우드 테이블로 이동해요",
-    lines: ["입구의 기록지와 질문지를 챙겨 마주 앉아요", "기록지 맨 위 칸에", "상대를 한 문장으로 설명해주세요"],
-    say: ["이제, 우드 테이블로 이동할게요.", "기록지 맨 위 칸에, 상대를 한 문장으로 설명해주세요.", "다 쓰면, 아직 보여주지 마세요."],
+    id: "open", room: "테이블", kind: "timer", plan: 150, sheet: "기록지",
+    title: "한 문장으로 설명하기",
+    lines: ["기록지 맨 위 칸에", "상대를 한 문장으로 설명해주세요", "다 쓰면 아직 보여주지 말고 덮어둬요"],
+    say: ["기록지 맨 위 칸에, 상대를 한 문장으로 설명해주세요.", "다 쓰면, 아직 보여주지 마세요."],
     doing: "상대를\n한 문장으로 설명해주세요", after: "다 썼다면\n기록지를 덮어두세요",
   },
   {
@@ -334,6 +334,8 @@ export const SCENES_COUPLE: Scene[] = [
     say: ["이제, 마주 보고 읽어줄 시간이에요."], doSay: ["{K|이}, 먼저 읽어주세요."],
   },
   { id: "letter-photo", room: "책상", kind: "photo", plan: 60, file: "letter", cam: "environment", title: "기록지 한 장", lines: ["두 기록지를 나란히 놓고 한 장 찍어주세요", "기록지는 가져가도 돼요"] },
+  // 실험: 표지 찍기 전에, 처음 함께 읽은 약속을 다시 들려준다 (약속 녹음이 없으면 자동으로 건너뜀)
+  { id: "replay", room: "마무리", kind: "replay", plan: 40, title: "처음의 약속", lines: [] },
   {
     id: "cover", room: "마무리", kind: "cover", plan: 180, photo: "bluezone.jpg",
     title: "오늘의 표지 찍기", lines: ["휴대폰을 거치대에 세우고", "둘이 함께 서주세요"],
