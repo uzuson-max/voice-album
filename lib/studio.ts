@@ -321,7 +321,7 @@ export const SCENES_COUPLE: Scene[] = [
     qs: QUESTIONS_COUPLE.lp,
   },
   {
-    id: "interview", room: "블루존", kind: "video", plan: 720, photo: "bluezone.jpg", autoStart: true, moveSec: 30,
+    id: "interview", room: "블루존", kind: "video", plan: 780, photo: "bluezone.jpg", autoStart: true, moveSec: 90,
     title: "블루존으로 이동해요",
     lines: ["이번엔 서로에게 영상 편지를 남기는 시간이에요", "한 사람씩 차례로 남기고", "마지막은 둘이 함께 찍어요"],
     say: ["이제, 블루존으로 이동할게요.", "이번엔, 서로에게 영상 편지를 남기는 시간이에요.", "차례는, 화면이 알려줄게요."],
