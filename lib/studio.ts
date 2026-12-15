@@ -37,7 +37,8 @@ export type Scene = {
   cqs?: CQ[];
   topics?: boolean;
   autoStart?: boolean; // 안내 목소리가 끝나면 버튼 없이 활동 시작
-  autoNext?: boolean;  // 시간이 되면 버튼 없이 다음 장면으로    // 질문을 한 화면에 다 보여주고 둘 다 대답 (서로의 노래)          // 커플 영상 편지 (있으면 몰래 남기기 → 셀피 → 같이 보기 흐름)
+  autoNext?: boolean;  // 시간이 되면 버튼 없이 다음 장면으로
+  doneLabel?: string;  // 활동 중 버튼 문구 (기본: 다 했어요)    // 질문을 한 화면에 다 보여주고 둘 다 대답 (서로의 노래)          // 커플 영상 편지 (있으면 몰래 남기기 → 셀피 → 같이 보기 흐름)
   music?: "off";
   cut?: boolean;
 };
@@ -272,17 +273,17 @@ export const SCENES_COUPLE: Scene[] = [
     doing: "한 문장으로\n상대를 설명해주세요", after: "다 썼다면\n기록지를 덮어두세요",
   },
   {
-    id: "tea", room: "테이블", kind: "timer", plan: 120, fixed: true,
-    title: "서로에게 차 골라주기", autoStart: true, autoNext: true,
-    lines: ["상대에게 어울릴 것 같은 차를 하나씩 골라요", "포트에 물을 올려주세요", "물은 뜨거우니 조심하세요"],
-    say: ["상대에게 어울릴 것 같은 차를, 하나씩 골라주세요.", "왜 그 차를 골랐는지는, 조금 이따 말해줘요."],
-    doing: "물이 끓는 동안\n자리에 앉아주세요", after: "물이 다 끓었어요",
-    afterSay: ["물이 다 끓었어요.", "차는 우려두고, 자리에 앉아주세요."],
+    id: "tea", room: "테이블", kind: "timer", plan: 240, fixed: true,
+    title: "서로에게 차 골라주기", autoStart: true, doneLabel: "차를 들고 앉았어요",
+    lines: ["입구 선반에서, 상대에게 어울릴 것 같은 차를 하나씩 골라요", "포트에 물을 올리고, 찻잔 두 개도 챙겨요", "물이 끓으면 차를 담아 자리로 와요"],
+    say: ["입구 선반에서, 상대에게 어울릴 것 같은 차를 하나씩 골라주세요.", "포트에 물을 올리고, 찻잔도 챙겨주세요.", "천천히 하셔도 괜찮아요."],
+    doing: "차를 고르고, 찻잔을 챙기고\n물이 끓으면 자리로 와요", after: "차를 들고\n자리에 앉아주세요",
+    afterSay: ["물이 다 끓었을 거예요.", "차를 담아서, 자리에 앉아주세요."],
   },
   {
-    id: "gaze", room: "테이블", kind: "timer", plan: 60, fixed: true, art: "gaze", autoNext: true,
-    title: "1분만 서로를 바라봐요", lines: ["말없이, 서로의 눈을 1분만", "웃음이 나도 괜찮아요"],
-    say: ["이제, 서로의 눈을 1분만 바라볼게요.", "웃음이 나도, 괜찮아요."],
+    id: "gaze", room: "테이블", kind: "timer", plan: 60, fixed: true, art: "gaze", autoStart: true, autoNext: true,
+    title: "1분만 서로를 바라봐요", lines: ["말없이, 서로의 예쁜 눈을 지긋이 바라보는 거예요", "웃음이 나도 괜찮아요"],
+    say: ["차가 우러나는 동안, 1분만 서로를 바라볼게요.", "말없이, 서로의 예쁜 눈을 지긋이 바라보는 거예요.", "웃음이 나도, 괜찮아요."],
     doing: "말없이\n서로의 눈을 바라보는 1분", after: "어떠셨어요?",
     afterSay: ["어땠어요?", "이제, 방금 바라본 얼굴을 그려볼 거예요."],
   },
