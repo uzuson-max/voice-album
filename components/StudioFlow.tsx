@@ -482,11 +482,16 @@ function TimerDo({ scene, run, sec, onNext }: { scene: Scene; run: Run; sec: num
   const [left, setLeft] = useState(sec);
   const rang = useRef(false);
   const gone = useRef(false);
+  const fired = useRef(0);
+  const [cueText, setCueText] = useState("");
   useEffect(() => { if (scene.doSay) say(scene.doSay.map((x) => fill(x, run.setup))); return () => { gone.current = true; }; }, []);
   useEffect(() => {
     const t = setInterval(() => {
-      const l = total - Math.floor((Date.now() - t0) / 1000);
+      const el = Math.floor((Date.now() - t0) / 1000);
+      const l = total - el;
       setLeft(l);
+      const cue = scene.cues?.[fired.current]; // 활동 중 한 마디씩 이어서 안내
+      if (cue && el >= cue.at && l > 20) { fired.current += 1; setCueText(fill(cue.text, run.setup)); say([fill(cue.say, run.setup)]); }
       if (l <= 0 && !rang.current) {
         rang.current = true; alarmSoft();
         setTimeout(async () => {
@@ -498,13 +503,13 @@ function TimerDo({ scene, run, sec, onNext }: { scene: Scene; run: Run; sec: num
     return () => clearInterval(t);
   }, [total, t0]);
   const over = left <= 0;
-  const text = fill(over && scene.after ? scene.after : scene.doing || scene.title, run.setup);
+  const text = fill(over && scene.after ? scene.after : cueText || scene.doing || scene.title, run.setup);
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 20, background: over ? "var(--ground)" : "var(--charcoal)", color: over ? "var(--ink)" : "#FBF5EE", transition: "background 1.5s, color 1.5s", display: "flex", flexDirection: "column", padding: "40px 28px 28px" }}>
       <div style={{ fontSize: 13, opacity: 0.6 }}>{scene.room}{scene.sheet ? ` · ${scene.sheet}` : ""}</div>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}>
-        {scene.art && <Art kind={scene.art} light={over} />}
-        <div key={String(over)} style={{ ...S.big, ...S.fade(scene.art ? 2 : 0) }}>{text}</div>
+        {scene.art === "gaze" ? <Hourglass v={1 - Math.max(0, left) / total} light={over} /> : scene.art && <Art kind={scene.art} light={over} />}
+        <div key={String(over) + cueText} style={{ ...S.big, ...S.fade(scene.art ? 2 : 0) }}>{text}</div>
       </div>
       {!over && <p style={{ fontSize: 14, opacity: 0.55, textAlign: "center", margin: "0 0 18px" }}>휴대폰은 내려두세요 · 시간이 되면 알려드릴게요</p>}
       <div style={{ textAlign: "center", fontSize: over ? 20 : 15, fontWeight: 700, opacity: over ? 1 : 0.5, fontVariantNumeric: "tabular-nums" }}>{over ? "시간이 됐어요" : mmss(left)}</div>
@@ -518,6 +523,32 @@ function TimerDo({ scene, run, sec, onNext }: { scene: Scene; run: Run; sec: num
 }
 
 // 마주 보는 두 사람 — 벽화처럼 단순한 선 (천천히 떠오른다)
+// 모래시계: 남은 시간만큼 위 모래가 줄고, 아래 모래가 쌓인다
+function Hourglass({ v, light }: { v: number; light?: boolean }) {
+  const p = Math.min(1, Math.max(0, v));
+  const sand = light ? "var(--primary)" : "#E2A37A";
+  const glass = light ? "rgba(60,45,35,.35)" : "rgba(251,245,238,.45)";
+  const wood = light ? "#8A5A3C" : "#B9784F";
+  const topH = 58 * (1 - p), botH = 54 * p;
+  return (
+    <svg viewBox="0 0 140 200" style={{ width: 120, margin: "0 0 28px", animation: "studioFade 2s ease .3s both" }}>
+      <defs>
+        <clipPath id="hgTop"><path d="M30 22 H110 C110 60 76 84 72 98 H68 C64 84 30 60 30 22 Z" /></clipPath>
+        <clipPath id="hgBot"><path d="M68 102 H72 C76 116 110 140 110 178 H30 C30 140 64 116 68 102 Z" /></clipPath>
+      </defs>
+      <rect x="20" y="10" width="100" height="12" rx="6" fill={wood} />
+      <rect x="20" y="178" width="100" height="12" rx="6" fill={wood} />
+      <rect x="28" y="22" width="5" height="156" rx="2.5" fill={wood} opacity=".55" />
+      <rect x="107" y="22" width="5" height="156" rx="2.5" fill={wood} opacity=".55" />
+      <g clipPath="url(#hgTop)"><rect x="30" y={98 - topH} width="80" height={topH} fill={sand} style={{ transition: "y .5s linear, height .5s linear" }} /></g>
+      <g clipPath="url(#hgBot)"><path d={`M30 178 L30 ${178 - botH * 0.55} Q70 ${178 - botH * 1.1} 110 ${178 - botH * 0.55} L110 178 Z`} fill={sand} /></g>
+      {p < 1 && <line x1="70" y1="98" x2="70" y2={176 - botH * 0.9} stroke={sand} strokeWidth="2" strokeDasharray="3 4" style={{ animation: "hgFall .6s linear infinite" }} />}
+      <path d="M30 22 H110 C110 60 76 84 72 98 H68 C64 84 30 60 30 22 Z M68 102 H72 C76 116 110 140 110 178 H30 C30 140 64 116 68 102 Z" fill="none" stroke={glass} strokeWidth="2" />
+      <style>{`@keyframes hgFall{to{stroke-dashoffset:-14}}`}</style>
+    </svg>
+  );
+}
+
 function Art({ kind, light }: { kind: "gaze" | "draw"; light?: boolean }) {
   const c = light ? "var(--primary)" : "var(--ochre-hi)";
   return (
@@ -537,25 +568,74 @@ function Art({ kind, light }: { kind: "gaze" | "draw"; light?: boolean }) {
 }
 
 function Photo({ run, file, cam, onNext }: { run: Run; file: string; cam?: "user" | "environment"; onNext: () => void }) {
-  const [img, setImg] = useState<File | null>(null);
+  // 파일 고르기 창이 아니라, 화면 안에서 바로 카메라가 켜진다
+  const vid = useRef<HTMLVideoElement>(null);
+  const st = useRef<MediaStream | null>(null);
+  const [facing, setFacing] = useState<"user" | "environment">(cam || "environment");
+  const [noCam, setNoCam] = useState(false);
+  const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [url, setUrl] = useState("");
-  // 찍으면 바로 저장하고 다음으로 (버튼 없이). 실패했을 때만 다시 시도 버튼
-  async function upload(f = img) {
-    if (!f) return;
+  useEffect(() => {
+    let off = false;
+    (async () => {
+      try {
+        st.current?.getTracks().forEach((t) => t.stop());
+        const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1440 }, height: { ideal: 1920 } } });
+        if (off) { s.getTracks().forEach((t) => t.stop()); return; }
+        st.current = s; if (vid.current) vid.current.srcObject = s;
+      } catch { setNoCam(true); }
+    })();
+    return () => { off = true; };
+  }, [facing]);
+  useEffect(() => () => st.current?.getTracks().forEach((t) => t.stop()), []);
+  useEffect(() => { if (!url && vid.current && st.current) vid.current.srcObject = st.current; }, [url]); // 다시 찍기
+
+  async function save(b: Blob) {
     setBusy(true); setErr("");
-    try { await put(run, file, f); setTimeout(onNext, 900); } catch (e: any) { setErr(e.message); setBusy(false); }
+    try { await put(run, file, b); st.current?.getTracks().forEach((t) => t.stop()); setTimeout(onNext, 900); }
+    catch (e: any) { setErr(e.message); setBusy(false); }
+  }
+  function shoot() {
+    const v = vid.current; if (!v || !v.videoWidth) return;
+    unlockSound(); alarmSoft();
+    const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
+    const g = c.getContext("2d")!;
+    if (facing === "user") { g.translate(c.width, 0); g.scale(-1, 1); }
+    g.drawImage(v, 0, 0);
+    c.toBlob((b) => { if (b) { setUrl(URL.createObjectURL(b)); save(b); } }, "image/jpeg", 0.9);
+  }
+
+  const skip = <div style={{ textAlign: "right", margin: "-4px 0 6px" }}><button onClick={onNext} style={{ background: "none", border: "none", color: "var(--muted)", fontSize: 13, textDecoration: "underline", cursor: "pointer", padding: 4 }}>사진 없이 넘어가기</button></div>;
+
+  if (noCam) {
+    // 카메라를 못 쓰는 기기: 예전처럼 사진 고르기
+    return (
+      <div style={S.fade(2)}>
+        {!url && skip}
+        <label style={{ ...S.card, display: "block", textAlign: "center", cursor: "pointer", padding: url ? 8 : 40 }}>
+          {url ? <img src={url} alt="" style={{ width: "100%", borderRadius: 10, display: "block" }} /> : <span style={{ fontSize: 18, fontWeight: 700 }}>사진 찍기</span>}
+          <input type="file" accept="image/*" capture={facing} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) { setUrl(URL.createObjectURL(f)); save(f); } }} />
+        </label>
+        {err && <p style={S.err}>{err}</p>}
+        {busy && <p style={{ ...S.p, textAlign: "center" }}>저장하는 중…</p>}
+      </div>
+    );
   }
   return (
     <div style={S.fade(2)}>
-      {!img && <div style={{ textAlign: "right", margin: "-4px 0 6px" }}><button onClick={onNext} style={{ background: "none", border: "none", color: "var(--muted)", fontSize: 13, textDecoration: "underline", cursor: "pointer", padding: 4 }}>사진 없이 넘어가기</button></div>}
-      <label style={{ ...S.card, display: "block", textAlign: "center", cursor: "pointer", padding: img ? 8 : 40 }}>
-        {img ? <img src={url} alt="" style={{ width: "100%", borderRadius: 10, display: "block" }} /> : <span style={{ fontSize: 18, fontWeight: 700 }}>사진 찍기</span>}
-        <input type="file" accept="image/*" capture={cam || "environment"} hidden onChange={(e) => { const f = e.target.files?.[0] || null; setImg(f); if (f) { setUrl(URL.createObjectURL(f)); upload(f); } }} />
-      </label>
+      {!url && skip}
+      <div style={{ position: "relative", borderRadius: 18, overflow: "hidden", background: "var(--charcoal)", aspectRatio: "3 / 4", marginBottom: 14 }}>
+        {url ? <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          : <video ref={vid} autoPlay playsInline muted style={{ width: "100%", height: "100%", objectFit: "cover", transform: facing === "user" ? "scaleX(-1)" : "none" }} />}
+      </div>
       {err && <p style={S.err}>{err}</p>}
-      {img && (busy ? <p style={{ ...S.p, textAlign: "center" }}>저장하는 중…</p> : <button style={S.btn} onClick={() => upload()}>다시 저장하기</button>)}
+      {url ? (busy ? <p style={{ ...S.p, textAlign: "center" }}>저장하는 중…</p> : <button style={S.btn} onClick={() => setUrl("")}>다시 찍기</button>) : (
+        <>
+          <button style={S.btn} onClick={shoot}>찍기</button>
+          <button style={S.ghost} onClick={() => setFacing(facing === "user" ? "environment" : "user")}>{facing === "user" ? "후면 카메라로 바꾸기" : "셀카 카메라로 바꾸기"}</button>
+        </>
+      )}
     </div>
   );
 }
