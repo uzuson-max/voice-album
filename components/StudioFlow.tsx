@@ -289,7 +289,7 @@ function Intro({ run, onNext }: { run: Run; onNext: () => void }) {
   const blob = useRef<Blob | null>(null);
   useEffect(() => {
     if (seated) return;
-    say(["이제, 입구 선반의 기록지와 질문지를 챙겨서", "우드 테이블에 마주 앉아주세요."]);
+    say(["입구 선반에 기록지가 있어요.", "챙겨서, 우드 테이블에 마주 앉아주세요."]);
   }, []);
   useEffect(() => {
     if (!seated) return;
@@ -319,12 +319,12 @@ function Intro({ run, onNext }: { run: Run; onNext: () => void }) {
     return (
       <div style={S.page}>
         <TopBar run={run} />
-        <Place src="table.jpg" room="테이블" />
+        <Place src="shelf.jpg" fallback="table.jpg" room="테이블" />
         <div style={S.fade(1)}>
           <h2 style={S.h2}>우드 테이블에 앉아요</h2>
-          <p style={S.line}>입구 선반의 기록지와 질문지를 챙겨서</p>
-          <p style={S.line}>우드 테이블에 마주 앉아주세요</p>
-          <button style={S.btn} onClick={() => { hush(); setSeated(true); }}>앉았어요</button>
+          <p style={S.line}>입구 선반에 기록지가 있어요</p>
+          <p style={{ ...S.line, marginTop: 14 }}>챙겨서, 우드 테이블에 마주 앉아주세요</p>
+          <button style={{ ...S.btn, marginTop: 28 }} onClick={() => { hush(); setSeated(true); }}>앉았어요</button>
         </div>
       </div>
     );
@@ -464,12 +464,13 @@ function SceneView({ scene, run, onNext }: { scene: Scene; run: Run; onNext: (p?
 }
 
 // 공간 사진 (없으면 자리 표시)
-function Place({ src, room }: { src: string; room: string }) {
+function Place({ src, room, fallback }: { src: string; room: string; fallback?: string }) {
   const [bad, setBad] = useState(false);
+  const [cur, setCur] = useState(src); // 사진이 없으면 fallback 사진으로
   return (
     <div style={{ borderRadius: 18, overflow: "hidden", aspectRatio: "4 / 5", width: "min(100%, calc(52vh * 0.8))", margin: "0 auto 18px", background: "linear-gradient(135deg, var(--ochre-tint), var(--rose-tint))", display: "grid", placeItems: "center", ...S.fade(0) }}>
       {bad ? <span style={{ fontFamily: "var(--serif)", fontSize: 22, color: "var(--accent)" }}>{room}</span>
-        : <img src={`/studio/${src}`} alt={room} onError={() => setBad(true)} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center bottom" }} />}
+        : <img src={`/studio/${cur}`} alt={room} onError={() => (fallback && cur !== fallback ? setCur(fallback) : setBad(true))} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center bottom" }} />}
     </div>
   );
 }

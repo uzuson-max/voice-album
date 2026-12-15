@@ -46,27 +46,27 @@ export function SheetView({ mode = "family" }: { mode?: Mode }) {
           <div className="top"><span>우리집 레코드 · {couple ? "우리 둘의 기록" : "우리 가족의 기록"}</span><span>{couple ? "기록지" : `${w.tag} 기록지`}</span></div>
 
           <div className="sec" style={{ marginTop: "4mm" }}>
-            <div><span className="no">1</span><b>처음에 쓰는 한 줄</b> <span className="s">· 다 쓰면 접어서 덮어두세요</span></div>
-            {couple ? <div className="h">상대를 한 문장으로 설명해주세요</div>
+            <div><span className="no">1</span><b>{couple ? "처음에 쓰는 한 문장" : "처음에 쓰는 한 줄"}</b> <span className="s">· 다 쓰면 접어서 덮어두세요</span></div>
+            {couple ? <div className="h">한 문장으로 상대를 설명해주세요</div>
               : <><div className="h">지금 나에게 <span className="circle">{w.you}</span> 는 ______ 같은 사람</div><div className="s">{w.ex}</div></>}
             <div className="ln" />
           </div>
 
           <div className="sec" style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-            <div><span className="no">2</span><b>서로의 얼굴</b> <span className="s">· 눈가의 주름, 작은 점까지 천천히</span></div>
+            <div><span className="no">2</span><b>서로의 얼굴</b> <span className="s">· {couple ? "매일 보던 얼굴이지만, 작은 점 하나까지 천천히" : "눈가의 주름, 작은 점까지 천천히"}</span></div>
             <div style={{ flex: 1, border: "1px solid #D6CDBF", borderRadius: "3mm", marginTop: "3mm", minHeight: "70mm" }} />
           </div>
 
           <div className="sec">
-            <div><span className="no">3</span><b>오늘 새로 알게 된 것</b> <span className="s">· 마지막 책상에서</span></div>
+            <div><span className="no">3</span><b>{couple ? "오늘 새로 알게 된 너" : "오늘 새로 알게 된 것"}</b> <span className="s">· 마지막 책상에서</span></div>
             <div className="ln" /><div className="ln" />
           </div>
 
           <div className="sec">
-            <div><span className="no">4</span><b><span className="circle" style={{ fontSize: "10pt" }}>{w.you}</span> 에게, 짧은 편지</b> <span className="s">· 다 쓰면 마주 보고 읽어줘요</span></div>
+            <div><span className="no">4</span><b>{couple ? "너에게, 짧은 편지" : <><span className="circle" style={{ fontSize: "10pt" }}>{w.you}</span> 에게, 짧은 편지</>}</b> <span className="s">· 다 쓰면 마주 보고 읽어줘요</span></div>
             {Array.from({ length: 6 }).map((_, i) => <div key={i} className="ln" />)}
           </div>
-          <div className="s" style={{ marginTop: "4mm", display: "flex", justifyContent: "space-between" }}><span>{couple ? "장난은 조금 내려놓기 · 오글거려도 예쁜 말 해주기 · 아껴둔 마음 다 꺼내기" : "어떤 대답이든 괜찮아요 · 말이 끝날 때까지 기다려주기 · 아껴둔 말, 오늘은 꺼내도 돼요"}</span><span>STUDIO HAP</span></div>
+          <div className="s" style={{ marginTop: "4mm", display: "flex", justifyContent: "space-between" }}><span>{couple ? "서로에게만 집중하기 · 오글거려도 예쁜 말 해주기 · 아껴둔 마음 다 꺼내기" : "어떤 대답이든 괜찮아요 · 말이 끝날 때까지 기다려주기 · 아껴둔 말, 오늘은 꺼내도 돼요"}</span><span>STUDIO HAP</span></div>
         </div>
       ))}
 
@@ -74,12 +74,12 @@ export function SheetView({ mode = "family" }: { mode?: Mode }) {
       <div className="pg">
         <div className="top"><span>우리집 레코드 · {couple ? "우리 둘의 기록" : "우리 가족의 기록"}</span><span>질문지</span></div>
         <div className="h" style={{ fontSize: "24pt", marginTop: "10mm" }}>오늘의 질문</div>
-        <div className="s">휴대폰은 내려두고, 서로를 보면서 하나씩 읽어주세요. 대답이 길어지면 다음 질문은 넘겨도 괜찮아요.</div>
+        <div className="s">{couple ? "휴대폰은 내려두고, 서로를 보면서 번갈아 읽어요. 대답이 길어지면 다음 질문은 넘겨도 괜찮아요." : "휴대폰은 내려두고, 서로를 보면서 하나씩 읽어주세요. 대답이 길어지면 다음 질문은 넘겨도 괜찮아요."}</div>
         {[
           couple ? ["위 · 처음의 우리", "번갈아 읽고, 둘 다 답해요", Q.talk.map(g)] : ["위 · 차 한 잔의 이야기", "자녀가 묻고 부모님이 답해요", Q.talk.map(g)],
           couple ? ["가운데 · 서로의 노래", "LP 소파에서, 노래를 들으며 둘 다 대답해요", Q.lp.map(g)] : ["가운데 · 그 시절 노래", "LP 소파에서, 노래를 들으며", Q.lp.map(g)],
           couple
-            ? ["아래 · 몰래 남기는 영상 편지", "블루존에서, 휴대폰 화면이 차례를 안내해요", []]
+            ? ["아래 · 영상 편지", "블루존에서, 휴대폰 화면이 차례를 안내해요", []]
             : ["아래 · 서로에게 묻는 시간", "블루존에서, 묻는 사람이 휴대폰을 들고 읽어요", (Q.interview as { who: string; q: string }[]).map((q) => `${q.who === "P" ? "자녀 → 부모님" : "부모님 → 자녀"}  ${g(q.q)}`)],
         ].map(([t, sub, qs]: any) => (
           <div key={t} className="sec" style={{ marginTop: "8mm" }}>
