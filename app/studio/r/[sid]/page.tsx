@@ -18,7 +18,8 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
   const [pack, setPack] = useState(""); // 한 권으로 묶는 중 진행 문구
 
   useEffect(() => {
-    fetch(`/api/studio/${params.sid}`).then(async (r) => {
+    const k = new URLSearchParams(window.location.search).get("key");
+    fetch(`/api/studio/${params.sid}${k ? `?key=${encodeURIComponent(k)}` : ""}`).then(async (r) => {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(j.error || "기록을 불러오지 못했어요"); return; }
       setD(j); setQuotes(j.quotes || {});
