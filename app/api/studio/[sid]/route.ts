@@ -9,7 +9,7 @@ async function readJson(store: any, path: string) {
 }
 
 // 결과 다이어리: 체험 시작(meta.json) 후 24시간 동안만 보고 내려받을 수 있다
-export async function GET(_req: Request, { params }: { params: { sid: string } }) {
+export async function GET(req: Request, { params }: { params: { sid: string } }) {
   if (!SID_RE.test(params.sid)) return NextResponse.json({ error: "잘못된 주소" }, { status: 400 });
   const store = admin().storage.from(BUCKET);
   const dir = `studio/${params.sid}`;
@@ -18,7 +18,10 @@ export async function GET(_req: Request, { params }: { params: { sid: string } }
   if (!meta) return NextResponse.json({ error: "기록을 찾을 수 없어요" }, { status: 404 });
 
   const expiresAt = new Date(meta.created_at || meta.updated_at || Date.now()).getTime() + STUDIO.keepHours * 3600_000;
-  if (Date.now() > expiresAt) return NextResponse.json({ error: "보관 시간이 끝났어요", expired: true }, { status: 410 });
+  // 운영자 열쇠(?key=STUDIO_ADMIN_KEY)가 맞으면 보관 시간이 지나도 열람 가능
+  const need = (process.env.STUDIO_ADMIN_KEY || "").trim();
+  const isOwner = !!need && new URL(req.url).searchParams.get("key") === need;
+  if (!isOwner && Date.now() > expiresAt) return NextResponse.json({ error: "보관 시간이 끝났어요", expired: true }, { status: 410 });
 
   const [setup, diary] = await Promise.all([readJson(store, `${dir}/meta.json`), readJson(store, `${dir}/diary.json`)]);
   const files = [];
