@@ -128,7 +128,8 @@ function useRec() {
   const live = useRef<MediaStream | null>(null);
   useEffect(() => () => { clearInterval(timer.current); stopAll(live.current); }, []);
 
-  async function start(video: boolean, facing: "user" | "environment", limit: number, onDone: (b: Blob | null, auto: boolean) => void) {
+  // onStill: 영상 녹화 중 6초쯤에 화면 한 장을 조용히 떠서 넘겨준다 (손님이 따로 찍을 필요 없이 결과물 사진이 늘어난다)
+  async function start(video: boolean, facing: "user" | "environment", limit: number, onDone: (b: Blob | null, auto: boolean) => void, onStill?: (b: Blob) => void) {
     hush();
     if (musicOn) duckAmbient(1);
     const st = await media({ audio: true, video, facing });
@@ -151,6 +152,18 @@ function useRec() {
     if (ios) r.start(); else r.start(1000);
     const t0 = Date.now();
     setSec(0); setOn(true);
+    if (video && onStill) {
+      const v = document.createElement("video");
+      v.muted = true; v.playsInline = true; v.srcObject = st; v.play().catch(() => {});
+      setTimeout(() => {
+        try {
+          if (!v.videoWidth || r.state === "inactive") return;
+          const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
+          c.getContext("2d")!.drawImage(v, 0, 0);
+          c.toBlob((b) => { if (b) onStill(b); }, "image/jpeg", 0.88);
+        } catch {} finally { v.srcObject = null; }
+      }, Math.min(6000, limit * 400));
+    }
     timer.current = setInterval(() => {
       const n = Math.floor((Date.now() - t0) / 1000);
       setSec(n);
@@ -789,7 +802,7 @@ function Interview({ scene, run, factor, budget, onNext }: { scene: Scene; run: 
         setSaving(true);
         try { await put(run, n, blob); setSaving(false); go(); }
         catch (e: any) { setErr(e.message); setSaving(false); }
-      });
+     }, (still) => { put(run, `${n}-still`, still).catch(() => {}); });
     } catch { setErr("카메라와 마이크를 쓸 수 있게 허용해주세요"); }
   }
 
@@ -890,7 +903,7 @@ function LetterInterview({ items, run, onNext }: { items: CQ[]; run: Run; onNext
         setSaving(true);
         try { CLIPS[n] = blob; await put(run, n, blob); setSaving(false); after(); }
         catch (e: any) { setErr(e.message); setSaving(false); }
-      });
+     }, (still) => { put(run, `${n}-still`, still).catch(() => {}); });
     } catch { setErr("카메라와 마이크를 쓸 수 있게 허용해주세요"); }
   }
 

@@ -3,14 +3,14 @@
 // 장(章) 문장은 lib/studio.ts 의 DIARY, 마지막 예고는 NEXT 에서 바꾼다
 import { useEffect, useState } from "react";
 import { zip } from "fflate";
+import StripFrame from "@/components/StripFrame";
 import { STUDIO, DIARY, NEXT, EPILOGUE, recordName, seasonLabel, nextSeason, coverTitle, fill, type Setup } from "@/lib/studio";
 
 type F = { name: string; mime: string; url: string; download: string };
 
 export default function StudioResult({ params }: { params: { sid: string } }) {
-  const [d, setD] = useState<{ setup: Setup & { at?: string }; diary: any; expiresAt: number; files: F[]; quotes?: Record<string, string> } | null>(null);
-  const [quotes, setQuotes] = useState<Record<string, string>>({});
-  const [abouts, setAbouts] = useState<Record<string, string>>({}); // 인용 옆 맥락 (예: 처음 만난 날)
+  const [d, setD] = useState<{ setup: Setup & { at?: string }; diary: any; expiresAt: number; files: F[]; quotes?: Record<string, QC> } | null>(null);
+  const [quotes, setQuotes] = useState<Record<string, QC>>({}); // 잡지 한 칸: 장면 한 줄 + 실제로 한 말 + 맥락
   const [quoting, setQuoting] = useState(false);
   const [err, setErr] = useState("");
   const [now, setNow] = useState(Date.now());
@@ -23,7 +23,7 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
     fetch(`/api/studio/${params.sid}${k ? `?key=${encodeURIComponent(k)}` : ""}`).then(async (r) => {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(j.error || "기록을 불러오지 못했어요"); return; }
-      setD(j); setQuotes(j.quotes || {}); setAbouts(j.abouts || {});
+      setD(j); setQuotes(j.quotes || {});
       // 녹음·영상 속 '실제로 한 말'을 아직 안 뽑았으면, 파일마다 따로 요청한다 (한 번 만들면 저장돼서 다음엔 바로 나온다)
       const QUOTABLE = /^(talk|lp|letter-read|interview-\d+)$/;
       const todo = (j.files as F[]).map((f) => f.name.replace(/\.[a-z0-9]+$/, "")).filter((b) => QUOTABLE.test(b) && !(j.quotes || {})[b]);
@@ -32,7 +32,7 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
       await Promise.all(todo.map(async (b) => {
         try {
           const q = await (await fetch(`/api/studio/${params.sid}/quote`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ file: b }) })).json();
-          if (q.ok && q.quote) { setQuotes((m) => ({ ...m, [b]: q.quote })); if (q.about) setAbouts((m) => ({ ...m, [b]: q.about })); }
+          if (q.ok && (q.scene || q.quote)) setQuotes((m) => ({ ...m, [b]: { scene: q.scene, quote: q.quote, about: q.about } }));
         } catch {}
       }));
       setQuoting(false);
@@ -68,10 +68,15 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
   const tally = [kinds[0] && `사진 ${kinds[0]}장`, kinds[1] && `녹음 ${kinds[1]}개`, kinds[2] && `영상 ${kinds[2]}개`].filter(Boolean).join(" · ");
   let n = 0;
   const whoName = (b: string) => (mode === "couple" ? ({ "interview-1": setup.parent, "interview-2": setup.kid, "interview-3": "둘이 함께" } as Record<string, string>)[b] || "" : "");
-  const who = (b: string) => [whoName(b), abouts[b]].filter(Boolean).join(" · ");
+  const who = (b: string) => [whoName(b), quotes[b]?.about].filter(Boolean).join(" · ");
   const chapters = DIARY[mode].map((ch) => {
     const items = ch.files.flatMap((x) => x.prefix
-      ? d.files.filter((y) => base(y.name).startsWith(x.key)).sort((a, b) => a.name.localeCompare(b.name)).map((y, i) => ({ file: y, label: `${x.label} ${i + 1}` }))
+      ? d.files.filter((y) => base(y.name).startsWith(x.key) && !base(y.name).endsWith("-still")).sort((a, b) => a.name.localeCompare(b.name)).flatMap((y, i) => {
+          // 영상 녹화 중 자동으로 뜬 한 장면(-still)이 있으면 그 영상 바로 앞에 사진으로
+          const st = d.files.find((z) => base(z.name) === `${base(y.name)}-still`);
+          const lb = `${x.label} ${i + 1}`;
+          return [...(st ? [{ file: st, label: `${lb} · 그 순간` }] : []), { file: y, label: lb }];
+        })
       : d.files.filter((y) => base(y.name) === x.key).map((y) => ({ file: y, label: f(x.label) })));
     return { t: ch.t === "{WHEN}" ? when : ch.t, text: f(ch.text), items, keep: items.length > 0 || ch.t === "{WHEN}" };
   }).filter((c) => c.keep);
@@ -102,7 +107,7 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
 .lb{font-size:13px;font-weight:700;color:#7A6F66;margin-bottom:10px}blockquote{margin:4px 4px 14px;padding-left:14px;border-left:2px solid #A8582F;font-family:serif;font-size:18px;line-height:1.5}blockquote small{display:block;font-family:sans-serif;font-size:13px;color:#7A6F66;margin-top:4px}img,video{width:100%;border-radius:10px;display:block}audio{width:100%}.cv img{border-radius:6px;box-shadow:0 18px 40px rgba(47,43,40,.25)}</style></head><body><main>
 ${cover ? `<div class="cv">${tag(cover)}</div>` : ""}
 <div style="text-align:center;margin:26px 0 0"><div class="eb">우리집 레코드 · ${esc(seasonLabel(sd))}</div><div class="t">${esc(recordName(setup))}</div></div>
-${chapters.map((c, k) => `<div class="ch"><span class="n">${String(k + 1).padStart(2, "0")}</span><span class="w">${esc(c.t)}</span><p>${esc(c.text)}</p></div>${c.items.map((it) => { const q = quotes[base(it.file.name)]; return `${q ? `<blockquote>“${esc(q)}”${who(base(it.file.name)) ? `<small>— ${esc(who(base(it.file.name)))}</small>` : ""}</blockquote>` : ""}<div class="card"><div class="lb">${esc(it.label)}</div>${tag(it.file)}</div>`; }).join("")}`).join("\n")}
+${chapters.map((c, k) => `<div class="ch"><span class="n">${String(k + 1).padStart(2, "0")}</span><span class="w">${esc(c.t)}</span><p>${esc(c.text)}</p></div>${c.items.map((it) => { const q = quotes[base(it.file.name)]; const wh = who(base(it.file.name)); return `${q ? `<blockquote>${q.scene ? esc(q.scene) : `“${esc(q.quote || "")}”`}${q.scene && q.quote ? `<small>“${esc(q.quote)}”${wh ? ` — ${esc(wh)}` : ""}</small>` : wh ? `<small>— ${esc(wh)}</small>` : ""}</blockquote>` : ""}<div class="card"><div class="lb">${esc(it.label)}</div>${tag(it.file)}</div>`; }).join("")}`).join("\n")}
 <div style="text-align:center;margin:44px 0 10px"><div class="eb">${esc(recordName(setup))} · 끝</div></div></main></body></html>`;
       out["우리의 기록.html"] = [new TextEncoder().encode(html), { level: 0 }];
       setPack("파일을 만드는 중…");
@@ -149,7 +154,7 @@ ${chapters.map((c, k) => `<div class="ch"><span class="n">${String(k + 1).padSta
                 const b = base(it.file.name);
                 return (
                   <div key={it.file.name}>
-                    {quotes[b] && <Quote text={quotes[b]} who={who(b)} pen={mode === "couple"} />}
+                    {quotes[b] && <Quote q={quotes[b]} who={who(b)} pen={mode === "couple"} />}
                     <Item f={it.file} label={it.label} />
                   </div>
                 );
@@ -157,6 +162,16 @@ ${chapters.map((c, k) => `<div class="ch"><span class="n">${String(k + 1).padSta
             </div>
           );
         })}
+
+        {/* 오늘의 네 컷: 체험 중 찍힌 사진을 순서대로 최대 4장 (문 앞 → 얼굴 그림 → 영상 편지 장면 → 사진첩 → 기록지 → 표지) */}
+        <StripFrame
+          seed={params.sid}
+          title={coverTitle(setup)}
+          date={sd.toLocaleDateString("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit" })}
+          photos={["door", "drawing", "interview-1-still", "interview-2-still", "interview-3-still", "album-1", "album-2", "letter", "cover"]
+            .map((k) => d.files.find((x) => base(x.name) === k && x.mime.startsWith("image/"))?.url || "")
+            .filter(Boolean)}
+        />
 
         {/* 맺음말: 오늘을 한 번에 되짚고 끝맺는다 (집에서 이어가기와는 충분히 떨어뜨린다) */}
         <div style={{ textAlign: "center", margin: "64px 0 10px", padding: "36px 0", borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
@@ -192,11 +207,16 @@ ${chapters.map((c, k) => `<div class="ch"><span class="n">${String(k + 1).padSta
 }
 
 // 녹음·영상 속에서 실제로 한 말 한 줄
-function Quote({ text, who, pen }: { text: string; who?: string; pen?: boolean }) {
+type QC = { scene?: string; quote?: string; about?: string };
+
+// 큰 글씨는 편집자가 정리한 장면 한 줄(따옴표 없음), 작은 글씨는 실제로 한 말 조각과 누가·무엇에 대해
+function Quote({ q, who, pen }: { q: QC; who?: string; pen?: boolean }) {
+  const big = q.scene || (q.quote ? `“${q.quote}”` : "");
+  const small = q.scene && q.quote ? `“${q.quote}”${who ? ` — ${who}` : ""}` : who ? `— ${who}` : "";
   return (
     <div style={{ margin: "4px 4px 14px", paddingLeft: 14, borderLeft: "2px solid var(--accent)" }}>
-      <div style={{ fontFamily: pen ? "var(--pen)" : "var(--serif)", fontSize: pen ? 25 : 18, lineHeight: 1.5, fontWeight: pen ? 400 : 600 }}>“{text}”</div>
-      {who && <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4, fontWeight: 600 }}>— {who}</div>}
+      <div style={{ fontFamily: pen ? "var(--pen)" : "var(--serif)", fontSize: pen ? 25 : 18, lineHeight: 1.5, fontWeight: pen ? 400 : 600 }}>{big}</div>
+      {small && <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6, fontWeight: 600, lineHeight: 1.5 }}>{small}</div>}
     </div>
   );
 }

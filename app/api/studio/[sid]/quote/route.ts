@@ -6,24 +6,27 @@ import { transcribe, chatJSON } from "@/lib/ai";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// 기록 속 녹음·영상 하나를 글로 옮기고, 잡지에 인용할 '실제로 한 말' 한 줄과 그 말의 맥락(about)을 고른다.
-// 결과는 studio/{sid}/quote2-{파일}.json 에 저장 (한 번 만들면 다시 부르지 않는다. 예전 quote-*.json은 쓰지 않는다)
+// 기록 속 녹음·영상 하나를 글로 옮기고, 잡지 한 칸을 만든다: 장면 한 줄(scene, 편집자 정리) + 실제로 한 말 짧은 조각(quote) + 맥락(about).
+// 결과는 studio/{sid}/quote3-{파일}.json 에 저장 (한 번 만들면 다시 부르지 않는다. 예전 quote-*.json은 쓰지 않는다)
 // 핵심: 편집자에게 "이 녹음이 어떤 장면이고, 화면에 어떤 질문이 떠 있었고, 누가 말했는지"를 같이 알려준다.
 
-const PICK = `너는 두 사람이 스튜디오에서 남긴 녹음을 받아쓴 글에서, 기념 잡지에 인용할 한 문장을 고르는 편집자다.
-아래 [장면]에 이 녹음이 어떤 순간인지, 화면에 떠 있던 질문, 누가 말했는지가 있다. 반드시 그 맥락 안에서 고른다.
+const PICK = `너는 두 사람이 스튜디오에서 남긴 녹음을 받아쓴 글로 기념 잡지의 한 칸을 만드는 편집자다.
+아래 [장면]에 이 녹음이 어떤 순간인지, 화면에 떠 있던 질문, 누가 말했는지가 있다. 반드시 그 맥락 안에서 만든다.
+말로 한 이야기는 문장이 끊기고 순서가 뒤섞이며, 받아쓰기가 잘못 들은 단어도 있다. 앞뒤를 같이 읽고 실제로 무슨 이야기였는지 파악한다.
 
-규칙:
-- 받아쓰기에 실제로 있는 말만 쓴다. 없는 말을 지어내거나 바꿔 말하지 않는다.
-- 다음은 고르지 않는다: 안내 음성의 말("~해주세요", "~볼까요?"), 화면 질문을 소리 내어 읽은 부분, 시작 문장 예시를 그대로 읽은 부분.
-- 질문에 대한 '대답' 중에서 고른다. 나중에 두 사람이 다시 읽었을 때 "아 그때 이 얘기 했지" 하고 바로 떠오를 문장이어야 한다.
-- 앞뒤 대화 없이 그 문장만 읽어도 뜻이 통해야 한다. 대명사만 있고 무엇을 가리키는지 모르는 문장은 피한다.
-- 장면, 장소, 물건, 그때 한 행동, 말버릇이 들어간 구체적인 말이 좋다. "좋았어", "고마워" 같은 뻔한 말은 피한다.
-- "음", "어", "그니까", 말 반복 같은 군더더기만 덜어낸다. 말투(반말·사투리)는 그대로 둔다.
-- 40자 안팎, 최대 70자.
-- 받아쓰기가 뒤죽박죽이거나(잘못 들린 단어가 많아 뜻이 안 통함) 장면과 맞는 대답이 없으면 ok를 false로. 이상한 인용보다 없는 게 낫다.
-- about: 이 문장이 무엇에 대한 대답인지 2~12자. 예: "처음 만난 날", "1년 뒤 우리", "그 시절 꿈". 화면 질문에서 따온다.
-JSON: {"ok":true,"quote":"고른 문장","about":"맥락"}`;
+만들 것 세 가지:
+1) scene: 그 이야기의 핵심 장면을 정리한 한 줄 (편집자의 문장, 따옴표 없음). 15~35자.
+   - 받아쓰기에 나온 사실만 쓴다. 장소·물건·행동을 구체적으로. 예: "강아지가 카펫에 실수한 날, 아무렇지 않게 치우던 사람"
+   - 감정이나 속마음을 추측하지 않는다("인성을 느꼈다", "감동했다" 같은 해석 금지). 미화하거나 과장하지 않는다.
+   - 사람 이름은 [장면]에 나온 이름만 쓴다. 명사로 끝나는 잡지 제목 같은 문장이 좋다.
+2) quote: 실제로 한 말 중 가장 그 사람다운 짧은 조각. 최대 30자.
+   - 받아쓰기에 있는 말 그대로(군더더기 "음", "어", "그니까", 반복만 덜어냄). 말투(반말·사투리) 유지. 잘라낸 끝은 "…"로.
+   - 안내 음성, 화면 질문을 읽은 부분, 시작 문장 예시를 그대로 읽은 부분은 고르지 않는다.
+3) about: 무엇에 대한 이야기인지 2~12자. 화면 질문에서 따온다. 예: "이 사람이다 싶었던 날", "1년 뒤 우리".
+
+받아쓰기가 너무 뒤죽박죽이라 무슨 이야기인지 확실하지 않으면 ok를 false로. 이상한 글보다 없는 게 낫다.
+scene만 확실하고 quote로 쓸 만한 조각이 없으면 quote는 빈 문자열.
+JSON: {"ok":true,"scene":"정리한 한 줄","quote":"실제로 한 말…","about":"맥락"}`;
 
 // 질문 문장 속 {P}·{K}·{YOU|는} 자리를 이름으로 채운다 (조사는 맥락용이라 대충 맞아도 된다)
 const fill = (s: string, P: string, K: string) =>
@@ -62,7 +65,7 @@ export async function POST(req: Request, { params }: { params: { sid: string } }
 
   const store = admin().storage.from(BUCKET);
   const dir = `studio/${params.sid}`;
-  const out = `${dir}/quote2-${base}.json`;
+  const out = `${dir}/quote3-${base}.json`;
   try { const { data } = await store.download(out); if (data) return NextResponse.json(JSON.parse(await data.text())); } catch {}
 
   const { data: list } = await store.list(dir, { limit: 100 });
@@ -89,12 +92,14 @@ export async function POST(req: Request, { params }: { params: { sid: string } }
     if (text.length < 15) result = { ok: false, transcript: text };
     else {
       const pick = await chatJSON(PICK, `[장면]\n${scene}\n\n[받아쓰기]\n${text.slice(0, 6000)}`, 0.2, "gpt-4o");
-      const quote = String(pick.quote || "").trim().replace(/^["“'‘]|["”'’]$/g, "");
-      const about = String(pick.about || "").trim().slice(0, 14);
-      // 받아쓰기에 없는 말이면 버린다 (지어낸 인용 방지)
+      const clean = (v: any) => String(v || "").trim().replace(/^["“'‘]|["”'’]$/g, "");
+      const sceneLine = clean(pick.scene).slice(0, 50);
+      let quote = clean(pick.quote).slice(0, 40);
+      const about = clean(pick.about).slice(0, 14);
+      // 실제로 한 말 조각이 받아쓰기에 없으면 버린다 (지어낸 인용 방지). 장면 한 줄은 편집자 문장이라 그대로 둔다
       const norm = (s: string) => s.replace(/[\s.,!?~…'"“”‘’·-]/g, "");
-      const real = quote && norm(text).includes(norm(quote).slice(0, 12));
-      result = { ok: !!pick.ok && !!real, quote: real ? quote : "", about: real ? about : "", transcript: text };
+      if (quote && !norm(text).includes(norm(quote).slice(0, 10))) quote = "";
+      result = { ok: !!pick.ok && !!(sceneLine || quote), scene: sceneLine, quote, about, transcript: text };
     }
   } catch { return NextResponse.json({ ok: false, error: "글로 옮기지 못했어요" }, { status: 500 }); }
 

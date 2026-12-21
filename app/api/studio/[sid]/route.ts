@@ -35,14 +35,13 @@ export async function GET(req: Request, { params }: { params: { sid: string } })
     files.push({ name: f.name, mime: (f.metadata as any)?.mimetype || "", url: view?.signedUrl, download: dl?.signedUrl });
   }
   // 이미 만들어진 인용(실제로 한 말 한 줄)
-  const quotes: Record<string, string> = {};
-  const abouts: Record<string, string> = {};
-  await Promise.all((list || []).filter((f) => /^quote2-.+\.json$/.test(f.name)).map(async (f) => {
+  // 이미 만들어진 잡지 한 칸 (장면 한 줄 + 실제로 한 말 + 맥락)
+  const quotes: Record<string, { scene?: string; quote?: string; about?: string }> = {};
+  await Promise.all((list || []).filter((f) => /^quote3-.+\.json$/.test(f.name)).map(async (f) => {
     const q = await readJson(store, `${dir}/${f.name}`);
-    const key = f.name.slice(7, -5);
-    if (q?.ok && q.quote) { quotes[key] = q.quote; if (q.about) abouts[key] = q.about; }
+    if (q?.ok && (q.scene || q.quote)) quotes[f.name.slice(7, -5)] = { scene: q.scene || "", quote: q.quote || "", about: q.about || "" };
   }));
-  return NextResponse.json({ setup: setup || {}, diary, expiresAt, files, quotes, abouts });
+  return NextResponse.json({ setup: setup || {}, diary, expiresAt, files, quotes });
 }
 
 // 후기(review) · '매주 질문 주고받기' 알림 신청(interest)
