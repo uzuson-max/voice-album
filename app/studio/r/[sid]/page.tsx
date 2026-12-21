@@ -163,12 +163,12 @@ ${chapters.map((c, k) => `<div class="ch"><span class="n">${String(k + 1).padSta
           );
         })}
 
-        {/* 오늘의 네 컷: 체험 중 찍힌 사진을 순서대로 최대 4장 (문 앞 → 얼굴 그림 → 영상 편지 장면 → 사진첩 → 기록지 → 표지) */}
+        {/* 오늘의 네 컷: 사람이 나온 사진만 (문 앞 → 영상 편지 장면 → 표지). 그림·기록지 같은 사물 사진은 넣지 않는다 */}
         <StripFrame
           seed={params.sid}
           title={coverTitle(setup)}
           date={sd.toLocaleDateString("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit" })}
-          photos={["door", "drawing", "interview-1-still", "interview-2-still", "interview-3-still", "album-1", "album-2", "letter", "cover"]
+          photos={["door", "interview-1-still", "interview-2-still", "interview-3-still", "cover"]
             .map((k) => d.files.find((x) => base(x.name) === k && x.mime.startsWith("image/"))?.url || "")
             .filter(Boolean)}
         />

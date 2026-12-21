@@ -1,13 +1,14 @@
 "use client";
-// 오늘의 네 컷: 체험 중 찍힌 사진 최대 4장을 인생네컷처럼 세로 스트립에 담고, 팝한 무늬 프레임 위에 올린다.
+// 오늘의 네 컷: 체험 중 찍힌 두 사람 사진(최대 4장, 2장이면 크게 두 컷)을 인생네컷처럼 세로 스트립에 담고, 팝한 무늬 프레임 위에 올린다.
 // 인스타 스토리 크기(1080×1920) 한 장으로 저장 → 공유되면 STUDIO HAP 이름이 같이 퍼진다.
 import { useEffect, useRef, useState } from "react";
 
-type Theme = { name: string; a: string; b: string; strip: string; ink: string; kind: "stripe" | "check" | "wave" };
+// 바탕은 중간 톤 무늬, 스트립은 흰색(사진이 제일 잘 사는 인생네컷 기본) + 포인트 색 테두리·글씨
+type Theme = { name: string; bg: string; a: string; strip: string; line: string; ink: string; kind: "stripe" | "gingham" | "wave" };
 const THEMES: Theme[] = [
-  { name: "데님", a: "#2F4A7A", b: "#F3EFE6", strip: "#E8402D", ink: "#FFFFFF", kind: "stripe" },
-  { name: "체리", a: "#D8322F", b: "#F7C9CF", strip: "#233B6E", ink: "#FFFFFF", kind: "wave" },
-  { name: "민트", a: "#9ED9C8", b: "#FFFFFF", strip: "#E23B2E", ink: "#FFFFFF", kind: "check" },
+  { name: "체리 스트라이프", bg: "#FFF1EE", a: "#F4A9B8", strip: "#FFFFFF", line: "#E5402F", ink: "#E5402F", kind: "stripe" },
+  { name: "그린 깅엄", bg: "#FFFFFF", a: "#4E9A62", strip: "#FFFFFF", line: "#E8708A", ink: "#2F6B42", kind: "gingham" },
+  { name: "코발트 웨이브", bg: "#D6E3FF", a: "#7C9CE0", strip: "#FFFFFF", line: "#F2B632", ink: "#3D5FB0", kind: "wave" },
 ];
 
 const W = 1080, H = 1920;
@@ -23,14 +24,17 @@ function load(src: string) {
 }
 
 function background(g: CanvasRenderingContext2D, t: Theme) {
-  g.fillStyle = t.b; g.fillRect(0, 0, W, H);
+  g.fillStyle = t.bg; g.fillRect(0, 0, W, H);
   g.fillStyle = t.a;
   if (t.kind === "stripe") {
-    for (let x = 0; x < W; x += 120) g.fillRect(x, 0, 60, H);
-  } else if (t.kind === "check") {
-    for (let y = 0; y < H; y += 90) for (let x = (y / 90) % 2 ? 90 : 0; x < W; x += 180) g.fillRect(x, y, 90, 90);
+    for (let x = 0; x < W; x += 110) g.fillRect(x, 0, 55, H);
+  } else if (t.kind === "gingham") {
+    // 가로·세로 띠를 반투명으로 겹치면 깅엄 체크가 된다
+    g.globalAlpha = 0.45;
+    for (let x = 0; x < W; x += 96) g.fillRect(x, 0, 48, H);
+    for (let y = 0; y < H; y += 96) g.fillRect(0, y, W, 48);
+    g.globalAlpha = 1;
   } else {
-    // 물결 줄무늬
     for (let x = -60; x < W + 60; x += 130) {
       g.beginPath();
       for (let y = 0; y <= H; y += 10) { const dx = Math.sin(y / 70) * 18; y === 0 ? g.moveTo(x + dx, y) : g.lineTo(x + dx, y); }
@@ -70,17 +74,19 @@ export default function StripFrame({ photos, title, date, seed }: { photos: stri
       const g = c.getContext("2d")!;
       background(g, t);
 
-      const n = pics.length, pw = 460, ph = 345, gap = 22, pad = 30, foot = 190;
+      const n = pics.length, two = n <= 2, pw = two ? 600 : 460, ph = two ? 560 : 345, gap = 22, pad = 34, foot = 190;
       const sw = pw + pad * 2, sh = pad + n * ph + (n - 1) * gap + foot;
       const sx = (W - sw) / 2, sy = (H - sh) / 2;
       g.save(); g.shadowColor = "rgba(0,0,0,.25)"; g.shadowBlur = 40; g.shadowOffsetY = 16;
       g.fillStyle = t.strip; scallopRect(g, sx, sy, sw, sh, 14); g.restore();
+      // 스트립 안쪽 포인트 색 얇은 테두리
+      g.strokeStyle = t.line; g.lineWidth = 5; g.strokeRect(sx + 14, sy + 14, sw - 28, sh - 28);
 
       const ims = await Promise.all(pics.map(load));
       if (dead) return;
       ims.forEach((im, i) => {
         const y = sy + pad + i * (ph + gap);
-        g.fillStyle = "#fff"; g.fillRect(sx + pad, y, pw, ph);
+        g.fillStyle = "#EEE"; g.fillRect(sx + pad, y, pw, ph);
         if (im) cover(g, im, sx + pad, y, pw, ph);
       });
 
@@ -119,7 +125,7 @@ export default function StripFrame({ photos, title, date, seed }: { photos: stri
       <div style={{ display: "flex", gap: 8, justifyContent: "center", margin: "14px 0 0" }}>
         {THEMES.map((t, i) => (
           <button key={t.name} onClick={() => setTi(i)} aria-label={`${t.name} 프레임`}
-            style={{ width: 34, height: 34, borderRadius: 99, border: i === ti ? "3px solid var(--ink, #2F2B28)" : "2px solid rgba(0,0,0,.12)", background: `linear-gradient(135deg, ${t.a} 50%, ${t.strip} 50%)`, cursor: "pointer" }} />
+            style={{ width: 34, height: 34, borderRadius: 99, border: i === ti ? "3px solid var(--ink, #2F2B28)" : "2px solid rgba(0,0,0,.12)", background: `linear-gradient(135deg, ${t.a} 50%, ${t.line} 50%)`, cursor: "pointer" }} />
         ))}
       </div>
       <button onClick={save} disabled={!url}
