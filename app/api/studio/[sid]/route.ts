@@ -36,11 +36,13 @@ export async function GET(req: Request, { params }: { params: { sid: string } })
   }
   // 이미 만들어진 인용(실제로 한 말 한 줄)
   const quotes: Record<string, string> = {};
-  await Promise.all((list || []).filter((f) => /^quote-.+\.json$/.test(f.name)).map(async (f) => {
+  const abouts: Record<string, string> = {};
+  await Promise.all((list || []).filter((f) => /^quote2-.+\.json$/.test(f.name)).map(async (f) => {
     const q = await readJson(store, `${dir}/${f.name}`);
-    if (q?.ok && q.quote) quotes[f.name.slice(6, -5)] = q.quote;
+    const key = f.name.slice(7, -5);
+    if (q?.ok && q.quote) { quotes[key] = q.quote; if (q.about) abouts[key] = q.about; }
   }));
-  return NextResponse.json({ setup: setup || {}, diary, expiresAt, files, quotes });
+  return NextResponse.json({ setup: setup || {}, diary, expiresAt, files, quotes, abouts });
 }
 
 // 후기(review) · '매주 질문 주고받기' 알림 신청(interest)

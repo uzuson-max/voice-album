@@ -250,12 +250,13 @@ JSON: {"text":"다듬은 질문"}`,
   return String(out.text || input.text).trim();
 }
 
-export async function transcribe(buf: ArrayBuffer, mime: string): Promise<string> {
+export async function transcribe(buf: ArrayBuffer, mime: string, opts: { model?: string; prompt?: string } = {}): Promise<string> {
   const ext = mime.includes("mp4") ? "mp4" : mime.includes("ogg") ? "ogg" : "webm";
   const form = new FormData();
   form.append("file", new Blob([buf], { type: mime }), `audio.${ext}`);
-  form.append("model", "whisper-1");
+  form.append("model", opts.model || "whisper-1");
   form.append("language", "ko");
+  if (opts.prompt) form.append("prompt", opts.prompt.slice(0, 800));
   const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
     method: "POST",
     headers: { Authorization: `Bearer ${KEY()}` },

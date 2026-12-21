@@ -10,6 +10,7 @@ type F = { name: string; mime: string; url: string; download: string };
 export default function StudioResult({ params }: { params: { sid: string } }) {
   const [d, setD] = useState<{ setup: Setup & { at?: string }; diary: any; expiresAt: number; files: F[]; quotes?: Record<string, string> } | null>(null);
   const [quotes, setQuotes] = useState<Record<string, string>>({});
+  const [abouts, setAbouts] = useState<Record<string, string>>({}); // 인용 옆 맥락 (예: 처음 만난 날)
   const [quoting, setQuoting] = useState(false);
   const [err, setErr] = useState("");
   const [now, setNow] = useState(Date.now());
@@ -22,7 +23,7 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
     fetch(`/api/studio/${params.sid}${k ? `?key=${encodeURIComponent(k)}` : ""}`).then(async (r) => {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(j.error || "기록을 불러오지 못했어요"); return; }
-      setD(j); setQuotes(j.quotes || {});
+      setD(j); setQuotes(j.quotes || {}); setAbouts(j.abouts || {});
       // 녹음·영상 속 '실제로 한 말'을 아직 안 뽑았으면, 파일마다 따로 요청한다 (한 번 만들면 저장돼서 다음엔 바로 나온다)
       const QUOTABLE = /^(talk|lp|letter-read|interview-\d+)$/;
       const todo = (j.files as F[]).map((f) => f.name.replace(/\.[a-z0-9]+$/, "")).filter((b) => QUOTABLE.test(b) && !(j.quotes || {})[b]);
@@ -31,7 +32,7 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
       await Promise.all(todo.map(async (b) => {
         try {
           const q = await (await fetch(`/api/studio/${params.sid}/quote`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ file: b }) })).json();
-          if (q.ok && q.quote) setQuotes((m) => ({ ...m, [b]: q.quote }));
+          if (q.ok && q.quote) { setQuotes((m) => ({ ...m, [b]: q.quote })); if (q.about) setAbouts((m) => ({ ...m, [b]: q.about })); }
         } catch {}
       }));
       setQuoting(false);
@@ -66,7 +67,8 @@ export default function StudioResult({ params }: { params: { sid: string } }) {
   }, [0, 0, 0]);
   const tally = [kinds[0] && `사진 ${kinds[0]}장`, kinds[1] && `녹음 ${kinds[1]}개`, kinds[2] && `영상 ${kinds[2]}개`].filter(Boolean).join(" · ");
   let n = 0;
-  const who = (b: string) => (mode === "couple" ? ({ "interview-1": setup.parent, "interview-2": setup.kid, "interview-3": "둘이 함께" } as Record<string, string>)[b] || "" : "");
+  const whoName = (b: string) => (mode === "couple" ? ({ "interview-1": setup.parent, "interview-2": setup.kid, "interview-3": "둘이 함께" } as Record<string, string>)[b] || "" : "");
+  const who = (b: string) => [whoName(b), abouts[b]].filter(Boolean).join(" · ");
   const chapters = DIARY[mode].map((ch) => {
     const items = ch.files.flatMap((x) => x.prefix
       ? d.files.filter((y) => base(y.name).startsWith(x.key)).sort((a, b) => a.name.localeCompare(b.name)).map((y, i) => ({ file: y, label: `${x.label} ${i + 1}` }))
