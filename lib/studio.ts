@@ -76,7 +76,7 @@ export const STUDIO = {
 };
 
 export const PROMISES = ["어떤 대답이든 괜찮아요", "말이 끝날 때까지 기다려주기", "아껴둔 말, 오늘은 꺼내도 돼요"];
-export const PROMISES_COUPLE = ["오늘만큼은 서로에게만 집중하기", "오글거려도, 서로에게 예쁜 말 해주기", "아껴둔 말과 마음, 오늘은 다 꺼내기"];
+export const PROMISES_COUPLE = ["오늘만큼은 서로에게만 집중하기", "조금 쑥스러워도, 서로에게 솔직하게 이야기하기", "아껴둔 말과 마음, 오늘은 다 꺼내기"];
 
 export const QUESTIONS = {
   talk: [
@@ -287,8 +287,8 @@ export const SCENES_COUPLE: Scene[] = [
   },
   {
     id: "gaze", room: "테이블", kind: "timer", plan: 60, fixed: true, art: "gaze", autoStart: true, autoNext: true,
-    title: "1분만 서로를 바라봐요", lines: ["말없이, 서로의 예쁜 눈을 지긋이 바라보는 거예요", "웃음이 나도 괜찮아요"],
-    say: ["차가 우러나는 동안, 1분만 서로를 바라볼게요.", "말없이, 서로의 예쁜 눈을 지긋이 바라보는 거예요.", "웃음이 나도, 괜찮아요."],
+    title: "1분만 서로를 바라봐요", lines: ["잠깐 아무 말도 하지 않고, 서로를 바라볼게요", "웃음이 나도 괜찮아요"],
+    say: ["차가 우러나는 동안, 1분만 서로를 바라볼게요.", "잠깐 아무 말도 하지 않고, 서로를 바라볼게요.", "웃음이 나도, 괜찮아요."],
     doing: "말없이\n서로의 눈을 바라보는 1분", after: "어떠셨어요?",
     afterSay: ["어땠어요?", "이제, 방금 바라본 얼굴을 그려볼 거예요."],
   },
